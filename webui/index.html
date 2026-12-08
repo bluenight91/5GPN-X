@@ -6,12 +6,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFAFA">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A0A0A">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F5F7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0E13">
 <title>5GPN-X</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <style>
-/* Geist via CDN; falls back to system UI if offline */
 @font-face{
   font-family:"Geist Sans"; font-style:normal; font-weight:100 900; font-display:swap;
   src:url("https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
@@ -22,52 +21,105 @@
 }
 
 :root{
-  --bg:#FAFAFA; --bg-elevated:#FFFFFF; --bg-recessed:#F2F2F2;
+  --bg:#F3F5F7;
+  --bg-elevated:#FFFFFF;
+  --bg-recessed:#E8EDF2;
+  --sidebar-bg:#ECEFF3;
   --card:var(--bg-elevated);
-  --text:#171717; --sub:#4D4D4D; --muted:#8F8F8F;
-  --accent:#0072F5; --focus:#005FCC;
-  --ok:#398E4A; --warn:#FF990A; --danger:#E5484D; --teal:#067A6E;
-  --border-sim:0 0 0 1px rgba(0,0,0,.08);
-  --shadow-card:0 0 0 1px rgba(0,0,0,.08), 0 2px 2px rgba(0,0,0,.04);
-  --shadow-menu:0 0 0 1px rgba(0,0,0,.08), 0 1px 1px rgba(0,0,0,.02), 0 4px 8px -4px rgba(0,0,0,.04), 0 16px 24px -8px rgba(0,0,0,.06);
-  --shadow-modal:0 0 0 1px rgba(0,0,0,.08), 0 1px 1px rgba(0,0,0,.02), 0 8px 16px -4px rgba(0,0,0,.04), 0 24px 32px -8px rgba(0,0,0,.06);
-  --focus-ring:0 0 0 2px #FFF, 0 0 0 4px #0072F5;
-  --radius:6px; --radius-card:12px;
-  --mono:"Geist Mono",ui-monospace,SFMono-Regular,"Roboto Mono",Menlo,monospace;
-  --sans:"Geist Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --space:4px; --gap:24px; --gap-half:12px; --gap-q:8px;
-  --page-width:1200px; --header-h:64px; --sidebar-w:220px;
-  --input-bg:transparent; --btn-bg:transparent; --btn-line:transparent;
-  --nav-active:#EBEBEB; --btn-hover:#EBEBEB;
-  --fg:var(--text); --mut:var(--sub); --acc:var(--accent); --line:rgba(0,0,0,.08); --bad:var(--danger);
+  --text:#0F172A;
+  --sub:#475569;
+  --muted:#64748B;
+  --accent:#0057FF;
+  --accent-soft:rgba(0,87,255,.10);
+  --focus:#0057FF;
+  --ok:#0F9D68;
+  --ok-soft:rgba(15,157,104,.11);
+  --warn:#D97706;
+  --warn-soft:rgba(217,119,6,.12);
+  --danger:#DC2626;
+  --danger-soft:rgba(220,38,38,.10);
+  --teal:#0D9488;
+  --line:rgba(15,23,42,.09);
+  --line-strong:rgba(15,23,42,.16);
+  --border-sim:0 0 0 1px var(--line);
+  --shadow-card:0 1px 2px rgba(15,23,42,.04), 0 0 0 1px var(--line);
+  --shadow-menu:0 10px 28px -6px rgba(15,23,42,.14), 0 0 0 1px var(--line);
+  --shadow-modal:0 24px 60px -12px rgba(15,23,42,.24), 0 0 0 1px var(--line);
+  --focus-ring:0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--focus);
+  --radius:8px;
+  --radius-sm:6px;
+  --radius-card:12px;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --sans:"Geist Sans",ui-sans-serif,system-ui,-apple-system,"PingFang SC","Segoe UI",sans-serif;
+  --page-width:1240px;
+  --header-h:58px;
+  --sidebar-w:232px;
+  --input-bg:var(--bg-elevated);
+  --nav-active:rgba(15,23,42,.065);
+  --btn-hover:rgba(15,23,42,.075);
+  --fg:var(--text); --mut:var(--sub); --acc:var(--accent); --bad:var(--danger);
 }
+
 [data-theme="dark"]{
-  --bg:#0A0A0A; --bg-elevated:#111111; --bg-recessed:#171717;
+  --bg:#0B0E13;
+  --bg-elevated:#12161F;
+  --bg-recessed:#1A202C;
+  --sidebar-bg:#0E1219;
   --card:var(--bg-elevated);
-  --text:#EDEDED; --sub:#A1A1A1; --muted:#666666;
-  --accent:#52AEFF; --focus:#52AEFF;
-  --ok:#45A557; --warn:#FF990A; --danger:#E5484D; --teal:#45DEC5;
-  --border-sim:0 0 0 1px rgba(255,255,255,.09);
-  --shadow-card:0 0 0 1px rgba(255,255,255,.09);
-  --shadow-menu:0 0 0 1px rgba(255,255,255,.09), 0 8px 24px rgba(0,0,0,.45);
-  --shadow-modal:0 0 0 1px rgba(255,255,255,.09), 0 16px 40px rgba(0,0,0,.55);
-  --focus-ring:0 0 0 2px #0A0A0A, 0 0 0 4px #52AEFF;
-  --nav-active:#1A1A1A; --btn-hover:#1F1F1F;
-  --line:rgba(255,255,255,.09); --input-bg:transparent;
+  --text:#F1F5F9;
+  --sub:#94A3B8;
+  --muted:#64748B;
+  --accent:#3B82F6;
+  --accent-soft:rgba(59,130,246,.16);
+  --focus:#60A5FA;
+  --ok:#10B981;
+  --ok-soft:rgba(16,185,129,.15);
+  --warn:#F59E0B;
+  --warn-soft:rgba(245,158,11,.15);
+  --danger:#EF4444;
+  --danger-soft:rgba(239,68,68,.15);
+  --teal:#2DD4BF;
+  --line:rgba(241,245,249,.085);
+  --line-strong:rgba(241,245,249,.16);
+  --border-sim:0 0 0 1px var(--line);
+  --shadow-card:0 1px 2px rgba(0,0,0,.35), 0 0 0 1px var(--line);
+  --shadow-menu:0 14px 34px rgba(0,0,0,.55), 0 0 0 1px var(--line-strong);
+  --shadow-modal:0 28px 68px rgba(0,0,0,.7), 0 0 0 1px var(--line-strong);
+  --focus-ring:0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--focus);
+  --input-bg:#0E1219;
+  --nav-active:rgba(241,245,249,.075);
+  --btn-hover:rgba(241,245,249,.095);
 }
+
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#0A0A0A; --bg-elevated:#111111; --bg-recessed:#171717;
+  --bg:#0B0E13;
+  --bg-elevated:#12161F;
+  --bg-recessed:#1A202C;
+  --sidebar-bg:#0E1219;
   --card:var(--bg-elevated);
-  --text:#EDEDED; --sub:#A1A1A1; --muted:#666666;
-  --accent:#52AEFF; --focus:#52AEFF;
-  --ok:#45A557; --warn:#FF990A; --danger:#E5484D; --teal:#45DEC5;
-  --border-sim:0 0 0 1px rgba(255,255,255,.09);
-  --shadow-card:0 0 0 1px rgba(255,255,255,.09);
-  --shadow-menu:0 0 0 1px rgba(255,255,255,.09), 0 8px 24px rgba(0,0,0,.45);
-  --shadow-modal:0 0 0 1px rgba(255,255,255,.09), 0 16px 40px rgba(0,0,0,.55);
-  --focus-ring:0 0 0 2px #0A0A0A, 0 0 0 4px #52AEFF;
-  --nav-active:#1A1A1A; --btn-hover:#1F1F1F;
-  --line:rgba(255,255,255,.09); --input-bg:transparent;
+  --text:#F1F5F9;
+  --sub:#94A3B8;
+  --muted:#64748B;
+  --accent:#3B82F6;
+  --accent-soft:rgba(59,130,246,.16);
+  --focus:#60A5FA;
+  --ok:#10B981;
+  --ok-soft:rgba(16,185,129,.15);
+  --warn:#F59E0B;
+  --warn-soft:rgba(245,158,11,.15);
+  --danger:#EF4444;
+  --danger-soft:rgba(239,68,68,.15);
+  --teal:#2DD4BF;
+  --line:rgba(241,245,249,.085);
+  --line-strong:rgba(241,245,249,.16);
+  --border-sim:0 0 0 1px var(--line);
+  --shadow-card:0 1px 2px rgba(0,0,0,.35), 0 0 0 1px var(--line);
+  --shadow-menu:0 14px 34px rgba(0,0,0,.55), 0 0 0 1px var(--line-strong);
+  --shadow-modal:0 28px 68px rgba(0,0,0,.7), 0 0 0 1px var(--line-strong);
+  --focus-ring:0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--focus);
+  --input-bg:#0E1219;
+  --nav-active:rgba(241,245,249,.075);
+  --btn-hover:rgba(241,245,249,.095);
 }}
 
 *{box-sizing:border-box}
@@ -76,283 +128,484 @@ body{
   margin:0; background:var(--bg); color:var(--text);
   height:100vh; height:100dvh; overflow-x:hidden;
   font:400 14px/1.5 var(--sans);
-  font-feature-settings:"liga";
+  font-feature-settings:"liga","cv02","cv03","cv04";
   -webkit-font-smoothing:antialiased;
 }
-h1{font-size:32px;font-weight:600;letter-spacing:-1.28px;line-height:1.15;margin:0}
-h2{font-size:14px;font-weight:500;letter-spacing:-.28px;line-height:20px;margin:0 0 12px;color:var(--text)}
+.tnum{font-variant-numeric:tabular-nums}
+h1{font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.15;margin:0}
+h2{font-size:15px;font-weight:600;letter-spacing:-.015em;line-height:1.35;margin:0 0 12px;color:var(--text)}
 .hide{display:none!important}
-.grow{flex:1} .muted{color:var(--sub)} .small{font-size:12px;line-height:16px}
+.grow{flex:1}
+.muted{color:var(--sub)}
+.small{font-size:12px;line-height:1.45}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
-.mono{font-size:13px;font-family:var(--mono);font-weight:500;white-space:pre-wrap;word-break:break-word}
+.mono{font-family:var(--mono);font-weight:500;white-space:pre-wrap;word-break:break-word;font-variant-numeric:tabular-nums}
+span.mono, div.mono, pre.mono{font-size:13px}
 
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.row+.row{margin-top:8px}
+.row+.row{margin-top:10px}
 
-input,select,textarea{font-size:16px} /* iOS zoom guard */
+/* Inputs stay 16px to prevent iOS Safari auto-zoom on focus */
+input,select,textarea{font-size:16px}
 input,textarea,select,button{
   font-family:inherit; color:var(--text);
-  background:var(--input-bg); border:0; border-radius:var(--radius);
-  padding:10px 12px; line-height:1.25;
+  background:var(--input-bg); border:0; border-radius:var(--radius-sm);
+  padding:9px 12px; line-height:1.3;
   box-shadow:var(--border-sim);
+  transition:background-color .16s cubic-bezier(.22,1,.36,1), box-shadow .16s cubic-bezier(.22,1,.36,1), color .16s cubic-bezier(.22,1,.36,1), opacity .16s cubic-bezier(.22,1,.36,1), transform .14s cubic-bezier(.22,1,.36,1);
 }
 input,select{min-width:0}
-input[type=text],input[type=password]{flex:1 1 200px;background:var(--bg-elevated)}
-select{min-height:40px;background:var(--bg-elevated)}
+input[type=text],input[type=password]{flex:1 1 200px;min-height:38px}
+select{min-height:38px;cursor:pointer}
 textarea{
-  width:100%; min-height:130px; resize:vertical;
-  font-family:var(--mono); background:var(--bg-elevated);
+  width:100%; min-height:132px; resize:vertical;
+  font-family:var(--mono); background:var(--input-bg);
 }
+input::placeholder,textarea::placeholder{color:var(--muted)}
 input:focus,select:focus,textarea:focus{
-  outline:1px auto var(--focus); box-shadow:none;
+  outline:none; box-shadow:0 0 0 1px var(--focus), 0 0 0 3px var(--accent-soft);
 }
+
 button{
-  cursor:pointer; min-height:40px; padding:0 14px; font-size:14px; font-weight:400;
-  background:var(--bg-recessed); box-shadow:none; touch-action:manipulation;
+  cursor:pointer; min-height:36px; padding:0 13px; font-size:13.5px; font-weight:500;
+  background:var(--bg-recessed); box-shadow:inset 0 0 0 1px var(--line);
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  touch-action:manipulation; white-space:nowrap;
 }
 button:hover{background:var(--btn-hover); color:var(--text)}
+button:active{transform:translateY(0.5px)}
 button:focus-visible{outline:none; box-shadow:var(--focus-ring)}
-button.primary{background:var(--text); color:var(--bg); box-shadow:none}
-button.primary:hover{background:var(--text); opacity:.88}
-button.danger{background:transparent; color:var(--danger); box-shadow:var(--border-sim)}
-button.danger:hover{background:rgba(229,72,77,.08)}
-button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent); color:#FFFFFF; box-shadow:0 1px 2px rgba(0,87,255,.22)}
+button.primary:hover{background:var(--accent); opacity:.90; color:#FFFFFF}
+button.danger{background:transparent; color:var(--danger); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent)}
+button.danger:hover{background:var(--danger-soft); color:var(--danger)}
+button.danger-solid{background:var(--danger); color:#FFFFFF; box-shadow:none}
+button.danger-solid:hover{opacity:.90; color:#FFFFFF}
+button.ghost{background:transparent; box-shadow:none; color:var(--sub); padding:0 8px}
+button.ghost:hover{background:var(--nav-active); color:var(--text)}
+button.sm{min-height:30px; padding:0 10px; font-size:12px}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
 a.btn{
-  display:inline-flex; align-items:center; justify-content:center;
-  text-decoration:none; cursor:pointer; min-height:40px; padding:0 16px;
-  border-radius:var(--radius); background:var(--bg-recessed); color:var(--text); font-size:14px;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  text-decoration:none; cursor:pointer; min-height:36px; padding:0 14px;
+  border-radius:var(--radius-sm); background:var(--bg-recessed); color:var(--text);
+  font-size:13.5px; font-weight:500; box-shadow:inset 0 0 0 1px var(--line);
+  transition:background-color .16s cubic-bezier(.22,1,.36,1), opacity .16s cubic-bezier(.22,1,.36,1);
 }
-a.btn:hover{text-decoration:none; background:#EBEBEB}
-a.btn.primary{background:var(--text); color:var(--bg)}
+a.btn:hover{text-decoration:none; background:var(--btn-hover)}
+a.btn.primary{background:var(--accent); color:#FFFFFF; box-shadow:none}
+a.btn.primary:hover{opacity:.90; color:#FFFFFF}
 a.btn:focus-visible{outline:none; box-shadow:var(--focus-ring)}
 
-/* Login */
+/* Custom toggle switch */
+.switch{display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none; color:var(--sub); font-size:12.5px}
+.switch input{position:absolute; opacity:0; width:1px; height:1px; pointer-events:none}
+.switch-track{
+  width:34px; height:20px; border-radius:999px; background:var(--bg-recessed);
+  box-shadow:inset 0 0 0 1px var(--line-strong); position:relative; flex:0 0 auto;
+  transition:background-color .18s cubic-bezier(.22,1,.36,1), box-shadow .18s cubic-bezier(.22,1,.36,1);
+}
+.switch-track::after{
+  content:""; position:absolute; top:2px; left:2px; width:16px; height:16px;
+  border-radius:50%; background:var(--bg-elevated); box-shadow:0 1px 2px rgba(0,0,0,.22);
+  transition:transform .18s cubic-bezier(.22,1,.36,1);
+}
+.switch input:checked + .switch-track{background:var(--ok); box-shadow:none}
+.switch input:checked + .switch-track::after{transform:translateX(14px); background:#FFF}
+.switch input:focus-visible + .switch-track{box-shadow:var(--focus-ring)}
+
+/* Login screen */
 .login{
   min-height:100vh; min-height:100dvh;
   display:flex; align-items:center; justify-content:center; padding:24px;
-  background:var(--bg);
+  background:
+    radial-gradient(640px 360px at 50% 0%, var(--accent-soft), transparent 72%),
+    var(--bg);
 }
 .logincard{
-  width:100%; max-width:380px; background:var(--card);
-  border-radius:var(--radius-card); padding:32px 28px;
-  box-shadow:var(--shadow-card);
+  width:100%; max-width:400px; background:var(--card);
+  border-radius:16px; padding:32px 28px;
+  box-shadow:var(--shadow-modal);
 }
-.logincard .brand-mark{
-  font-size:28px; font-weight:600; letter-spacing:-1.2px; margin:0 0 4px;
+.login-brand{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+.login-brand .logo-box{
+  width:40px; height:40px; border-radius:10px;
+  background:var(--accent); color:#FFF;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 4px 14px rgba(0,87,255,.28);
 }
-.logincard .sub{color:var(--sub); font-size:14px; margin:0 0 24px}
-.logincard .hint{color:var(--muted); font-size:12px; margin-top:16px}
+.logincard .brand-mark{font-size:21px; font-weight:700; letter-spacing:-.03em; line-height:1.1}
+.logincard .sub{color:var(--sub); font-size:13px; margin:2px 0 0}
+.field-label{display:block; font-size:12px; font-weight:500; color:var(--sub); margin:0 0 6px}
+.field-group+.field-group{margin-top:14px}
+.logincard .hint{color:var(--muted); font-size:12px; margin:16px 0 0; line-height:1.5}
 
-/* Shell layout */
+/* App Shell */
 .layout{display:flex; height:100vh; height:100dvh}
 .sidebar{
   display:flex; flex-direction:column; width:var(--sidebar-w); flex:0 0 var(--sidebar-w);
-  padding:16px 12px; background:var(--bg); box-shadow:1px 0 0 0 rgba(0,0,0,.08);
-}
-[data-theme="dark"] .sidebar{box-shadow:1px 0 0 0 rgba(255,255,255,.09)}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]) .sidebar{box-shadow:1px 0 0 0 rgba(255,255,255,.09)}
+  padding:16px 12px; background:var(--sidebar-bg); border-right:1px solid var(--line);
 }
 .brand{
-  height:40px; padding:0 10px; margin-bottom:16px;
+  height:44px; padding:0 8px; margin-bottom:14px;
   display:flex; align-items:center; gap:10px;
-  font-weight:600; font-size:16px; letter-spacing:-.4px;
+  font-weight:700; font-size:15.5px; letter-spacing:-.03em;
 }
-.brand .dot{width:8px; height:8px; border-radius:50%; background:var(--danger); flex:0 0 auto}
-.brand .dot.on{background:var(--ok)}
-nav.menu{flex:1; overflow:auto; display:flex; flex-direction:column; gap:2px}
+.brand-ic{
+  width:28px; height:28px; border-radius:7px; background:var(--accent); color:#FFF;
+  display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+}
+.brand .dot{
+  width:8px; height:8px; border-radius:50%; background:var(--danger);
+  margin-left:auto; flex:0 0 auto;
+  box-shadow:0 0 0 3px var(--danger-soft);
+}
+.brand .dot.on{background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft)}
+
+nav.menu{flex:1; overflow:auto; display:flex; flex-direction:column; gap:3px}
 .navitem{
   display:flex; align-items:center; gap:10px;
-  padding:10px 12px; border-radius:var(--radius);
-  color:var(--sub); cursor:pointer; font-size:14px; font-weight:400; user-select:none;
+  padding:9px 11px; border-radius:var(--radius);
+  color:var(--sub); cursor:pointer; font-size:14px; font-weight:500; user-select:none;
+  position:relative;
+  transition:background-color .15s cubic-bezier(.22,1,.36,1), color .15s cubic-bezier(.22,1,.36,1);
 }
-.navitem:hover{background:var(--nav-active); color:var(--text)}
-.navitem.on{background:var(--nav-active); color:var(--text); font-weight:500}
+.navitem svg{width:17px; height:17px; flex:0 0 auto; opacity:.78}
+.navitem:hover{background:var(--nav-active); color:var(--text); text-decoration:none}
+.navitem:hover svg{opacity:1}
+.navitem.on{background:var(--bg-elevated); color:var(--text); box-shadow:var(--shadow-card)}
+.navitem.on svg{color:var(--accent); opacity:1}
 .navitem:focus-visible{outline:none; box-shadow:var(--focus-ring)}
-.sidefoot{padding-top:16px; margin-top:8px; box-shadow:0 -1px 0 0 rgba(0,0,0,.06); display:flex; flex-direction:column; gap:8px}
-[data-theme="dark"] .sidefoot{box-shadow:0 -1px 0 0 rgba(255,255,255,.08)}
-.sidefoot .url{font-size:11px; color:var(--muted); word-break:break-all; padding:0 4px}
 
-main{flex:1; min-width:0; overflow:auto; padding:0 24px 32px}
+.sidefoot{padding-top:14px; margin-top:10px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px}
+.sidefoot .url{font-size:11px; color:var(--muted); font-family:var(--mono); word-break:break-all; padding:0 4px}
+.theme-seg{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:3px;
+  background:var(--bg-recessed); border-radius:var(--radius-sm);
+}
+.theme-seg button{
+  min-height:28px; padding:0 6px; font-size:12px; background:transparent;
+  box-shadow:none; color:var(--sub); border-radius:4px;
+}
+.theme-seg button.on{background:var(--bg-elevated); color:var(--text); box-shadow:var(--shadow-card)}
+
+main{flex:1; min-width:0; overflow:auto; padding:0 28px 36px}
 .topbar{
   position:sticky; top:0; z-index:20;
-  display:flex; align-items:center; gap:12px;
+  display:flex; align-items:center; gap:10px;
   height:var(--header-h); padding:0;
-  background:color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter:saturate(1.2) blur(12px);
-  -webkit-backdrop-filter:saturate(1.2) blur(12px);
+  margin-bottom:4px;
+  background:color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter:saturate(1.25) blur(14px);
+  -webkit-backdrop-filter:saturate(1.25) blur(14px);
+  border-bottom:1px solid var(--line);
 }
-.topbar .title{font-size:20px; font-weight:600; letter-spacing:-.6px; flex:1}
-section[id^="sec-"]{max-width:var(--page-width); padding-bottom:8px}
+.topbar .title{font-size:18px; font-weight:600; letter-spacing:-.025em; flex:1}
+section[id^="sec-"]{max-width:var(--page-width); padding-top:16px; padding-bottom:12px}
 
 .tabbar{display:none}
-.moresheet{
-  position:fixed; left:8px; right:8px; z-index:60;
-  bottom:calc(64px + env(safe-area-inset-bottom));
-  background:var(--card); border-radius:var(--radius-card);
-  box-shadow:var(--shadow-menu); padding:8px;
-}
-.moresheet a{
-  display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius);
-  color:var(--text); cursor:pointer; min-height:44px; user-select:none;
-}
-.moresheet a:hover{background:var(--nav-active)}
 
-/* Surfaces */
+/* Instrument Surfaces */
 .card{
   background:var(--card); border-radius:var(--radius-card);
-  padding:20px 20px; margin-bottom:16px; box-shadow:var(--shadow-card);
+  padding:20px; margin-bottom:16px; box-shadow:var(--shadow-card);
 }
-.card .lede{color:var(--sub); font-size:13px; margin:0 0 14px; max-width:62ch}
+.card-head{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px}
+.card-head h2{margin:0}
+.card .lede{color:var(--sub); font-size:13px; margin:0 0 14px; max-width:65ch; line-height:1.55}
 .panel-grid{display:grid; gap:16px}
-@media (min-width:900px){
-  .panel-grid.two{grid-template-columns:1.2fr .8fr}
+@media (min-width:960px){
+  .panel-grid.two{grid-template-columns:1.15fr .85fr}
+  .panel-grid.even{grid-template-columns:1fr 1fr}
 }
 
-.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px}
+/* Dashboard Command Strip */
+.cmd-strip{
+  background:var(--card); border-radius:var(--radius-card);
+  padding:16px 20px; margin-bottom:16px; box-shadow:var(--shadow-card);
+  display:flex; flex-direction:column; gap:14px;
+}
+.cmd-top{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap}
+.live-metrics{display:flex; align-items:center; gap:20px; flex-wrap:wrap}
+.live-stat{display:flex; flex-direction:column; gap:2px}
+.live-stat .k{font-size:11.5px; color:var(--muted); font-weight:500}
+.live-stat .v{font-size:19px; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums}
+.live-stat .v.down{color:var(--accent)}
+.live-stat .v.up{color:var(--ok)}
+.live-sub{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.quick-exits-bar{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding-top:12px; border-top:1px solid var(--line);
+}
+.quick-exits-label{font-size:12px; font-weight:500; color:var(--sub); margin-right:2px}
+.qexit{
+  min-height:28px; padding:0 10px; font-size:12.5px; font-weight:500;
+  border-radius:999px; background:var(--bg-recessed); color:var(--sub);
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.qexit:hover{color:var(--text); background:var(--btn-hover)}
+.qexit.on{background:var(--accent); color:#FFF; box-shadow:none}
+.qexit.on:hover{opacity:.92; color:#FFF}
+
+/* KPI Tiles */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; margin-bottom:16px}
+@media (min-width:1024px){
+  .tiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
 .tile{
   background:var(--card); border-radius:var(--radius-card);
   padding:16px 18px; box-shadow:var(--shadow-card);
+  display:flex; flex-direction:column; min-width:0; overflow:hidden;
 }
-.tile .tlabel{color:var(--sub); font-size:12px; font-weight:400}
-.tile .tval{font-size:28px; font-weight:600; letter-spacing:-1px; margin:6px 0 8px; word-break:break-all; line-height:1.1}
-.tile .tsub{color:var(--muted); font-size:11px; margin-top:8px}
+.tile .tlabel{color:var(--sub); font-size:12px; font-weight:500; display:flex; align-items:center; justify-content:space-between; gap:6px}
+.tile .tval{
+  font-size:23px; font-weight:650; letter-spacing:-.03em; margin:8px 0 10px;
+  word-break:break-word; line-height:1.15; font-variant-numeric:tabular-nums;
+}
+.tile .tsub{
+  color:var(--muted); font-size:11.5px; margin-top:auto; padding-top:8px;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere; word-break:break-word;
+}
+.bar{height:5px; background:var(--bg-recessed); border-radius:9999px; overflow:hidden}
+.bar>i{display:block; height:100%; border-radius:9999px; background:var(--accent); transition:width .35s cubic-bezier(.22,1,.36,1)}
+.bar>i.ok{background:var(--ok)}
+.bar>i.warn{background:var(--warn)}
+.bar>i.danger{background:var(--danger)}
 
-/* Status: small dots + quiet labels (Vercel rule) */
+/* Semantic Status Pills */
 .pill{
-  font-size:12px; padding:2px 8px 2px 6px; border-radius:9999px;
+  font-size:12px; font-weight:500; padding:3px 9px 3px 7px; border-radius:9999px;
   color:var(--sub); white-space:nowrap; display:inline-flex; align-items:center; gap:6px;
-  background:var(--bg-recessed);
+  background:var(--bg-recessed); font-variant-numeric:tabular-nums;
 }
-.pill::before{
-  content:""; width:8px; height:8px; border-radius:50%; background:var(--muted); flex:0 0 auto;
-}
-.pill.on{color:var(--text)} .pill.on::before{background:var(--ok)}
-.pill.off{color:var(--text)} .pill.off::before{background:var(--danger)}
-.pill.wait{color:var(--text)} .pill.wait::before{background:var(--warn)}
+.pill::before{content:""; width:7px; height:7px; border-radius:50%; background:var(--muted); flex:0 0 auto}
+.pill.on{color:var(--ok); background:var(--ok-soft)} .pill.on::before{background:var(--ok)}
+.pill.off{color:var(--danger); background:var(--danger-soft)} .pill.off::before{background:var(--danger)}
+.pill.wait{color:var(--warn); background:var(--warn-soft)} .pill.wait::before{background:var(--warn)}
+.pill.legend-btn{cursor:pointer; user-select:none; border:1px solid transparent; transition:opacity .15s ease, background-color .15s ease}
+.pill.legend-btn::before{display:none}
+.pill.legend-btn.dim{opacity:.38}
+.pill .sw{width:8px; height:8px; border-radius:2px; flex:0 0 auto}
 .pills{display:flex; flex-wrap:wrap; gap:6px}
 
-/* Settings subnav */
+/* Service matrix */
+.svc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:8px}
+.svc-item{
+  display:flex; align-items:center; gap:8px; padding:8px 10px;
+  border-radius:var(--radius-sm); background:var(--bg); box-shadow:var(--border-sim);
+  font-size:12.5px; font-weight:500;
+}
+.svc-dot{width:7px; height:7px; border-radius:50%; flex:0 0 auto; background:var(--ok)}
+.svc-dot.off{background:var(--danger)}
+.svc-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1}
+
+/* Mihomo telemetry grid */
+.mh-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px}
+.mh-cell{padding:10px 12px; border-radius:var(--radius-sm); background:var(--bg); box-shadow:var(--border-sim)}
+.mh-cell .k{font-size:11.5px; color:var(--muted)}
+.mh-cell .v{font-size:15px; font-weight:600; margin-top:3px; font-variant-numeric:tabular-nums}
+
+/* Segmented controls & Settings subnav */
 .settings-tabs{
-  display:flex; gap:4px; flex-wrap:wrap; margin-bottom:16px;
+  display:inline-flex; gap:3px; flex-wrap:wrap; margin-bottom:18px;
   padding:4px; background:var(--bg-recessed); border-radius:var(--radius);
-  width:fit-content; max-width:100%;
+  max-width:100%;
 }
 .settings-tabs button{
-  min-height:32px; padding:0 12px; background:transparent; color:var(--sub); box-shadow:none;
+  min-height:32px; padding:0 14px; background:transparent; color:var(--sub);
+  box-shadow:none; border-radius:var(--radius-sm); font-size:13px;
 }
-.settings-tabs button.on{background:var(--bg-elevated); color:var(--text); box-shadow:var(--border-sim)}
-.settings-tabs button:hover{background:var(--btn-hover)}
-a.btn:hover{background:var(--btn-hover)}
+.settings-tabs button.on{background:var(--bg-elevated); color:var(--text); box-shadow:var(--shadow-card)}
+.settings-tabs button:hover:not(.on){background:var(--btn-hover); color:var(--text)}
 
-/* Chart range segmented control */
 .seg{
   display:inline-flex; gap:2px; flex-wrap:wrap; padding:3px;
-  background:var(--bg-recessed); border-radius:var(--radius); max-width:100%;
+  background:var(--bg-recessed); border-radius:var(--radius-sm); max-width:100%;
 }
 .seg button{
-  min-height:28px; padding:0 10px; font-size:12px; font-weight:400;
-  background:transparent; color:var(--sub); box-shadow:none;
+  min-height:28px; padding:0 10px; font-size:12px; font-weight:500;
+  background:transparent; color:var(--sub); box-shadow:none; border-radius:4px;
 }
-.seg button.on{background:var(--bg-elevated); color:var(--text); box-shadow:var(--border-sim); font-weight:500}
-.seg button:hover{background:var(--btn-hover)}
+.seg button.on{background:var(--bg-elevated); color:var(--text); box-shadow:var(--shadow-card)}
+.seg button:hover:not(.on){background:var(--btn-hover); color:var(--text)}
 .chart-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px}
 .chart-head h2{margin:0}
 
-#ops_result{margin-top:10px}
-#ops_result.ops-plain{font-family:var(--mono); font-size:12px; white-space:pre-wrap; word-break:break-word}
+/* Charts */
+#chart{width:100%; height:236px; display:block}
+#latChart{width:100%; height:210px; display:block}
+.chart-tip{
+  position:fixed; z-index:85; pointer-events:none;
+  background:color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border-radius:var(--radius); padding:9px 11px; font-size:12px;
+  box-shadow:var(--shadow-menu); min-width:152px; font-variant-numeric:tabular-nums;
+}
+.chart-tip .t{color:var(--sub); margin-bottom:6px; font-weight:500; border-bottom:1px solid var(--line); padding-bottom:4px}
+.chart-tip .tr{display:flex; align-items:center; gap:7px; padding:1.5px 0}
+.chart-tip .d{width:8px; height:8px; border-radius:2px; flex:0 0 auto}
+.chart-tip .nm{color:var(--sub); flex:1}
+.chart-tip b{font-weight:600}
+
+/* Exits, policy, rules, snapshots */
+.exit{
+  display:flex; align-items:center; gap:10px; padding:12px 0;
+  border-top:1px solid var(--line); flex-wrap:wrap;
+}
+.exit:first-child{border-top:0; padding-top:4px}
+.exit .name{font-weight:600; font-size:14px}
+.exit .meta{color:var(--sub); font-size:12.5px; font-family:var(--mono); word-break:break-all}
+
+#rulelist{max-height:360px; overflow:auto; margin-top:10px; border-radius:var(--radius); border:1px solid var(--line); background:var(--bg)}
+.rrow{display:flex; gap:8px; align-items:center; padding:8px 12px; border-top:1px solid var(--line)}
+.rrow:first-child{border-top:0}
+.rrow:hover{background:var(--nav-active)}
+.rrow .mono{flex:1; word-break:break-all; font-size:12.5px}
+.rrow .idx{color:var(--muted); min-width:34px; font-family:var(--mono); font-size:12px}
+.rrow button{min-height:28px; padding:0 10px; font-size:12px}
+
+/* KV state box & credential alert box */
+.kv-box{
+  padding:12px 14px; border-radius:var(--radius); background:var(--bg);
+  box-shadow:var(--border-sim); margin-bottom:12px; font-size:12.5px;
+}
+.cred-box{
+  margin-top:12px; padding:12px 14px; border-radius:var(--radius);
+  background:var(--ok-soft); border:1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+}
+.cred-box:empty{display:none}
+.cred-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:12px; font-weight:600; color:var(--ok)}
+
+/* Doctor & Snapshots */
+#ops_result{margin-top:12px}
+#ops_result.ops-plain{
+  font-family:var(--mono); font-size:12px; white-space:pre-wrap; word-break:break-word;
+  padding:12px; border-radius:var(--radius); background:var(--bg); box-shadow:var(--border-sim);
+}
+#ops_result:empty{display:none}
 .doc-head{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px}
 .doc-meta{color:var(--sub); font-size:12px}
 .doc-list{display:flex; flex-direction:column; gap:6px}
 .doc-row{
-  display:grid; grid-template-columns:64px 1fr; gap:8px 10px; padding:10px 12px;
+  display:grid; grid-template-columns:68px 1fr; gap:4px 10px; padding:10px 12px;
   border-radius:var(--radius); background:var(--bg); box-shadow:var(--border-sim);
 }
 .doc-row.fail{box-shadow:0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent)}
 .doc-row.warn{box-shadow:0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent)}
-.doc-check{font-weight:500; grid-column:2}
-.doc-detail{grid-column:2; color:var(--sub); font-size:12px; word-break:break-word}
+.doc-check{font-weight:600; grid-column:2; font-size:13px}
+.doc-detail{grid-column:2; color:var(--sub); font-size:12px; word-break:break-word; font-family:var(--mono)}
 .doc-row .pill{grid-row:1 / span 2; align-self:center; justify-self:start}
-.doc-pass details{margin-top:8px}
-.doc-pass summary{cursor:pointer; color:var(--sub); font-size:12px; user-select:none}
+.doc-pass details{margin-top:10px}
+.doc-pass summary{cursor:pointer; color:var(--sub); font-size:12.5px; user-select:none}
 
+.snap-row{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:10px 12px; border-radius:var(--radius); background:var(--bg); box-shadow:var(--border-sim);
+}
+.snap-row+.snap-row{margin-top:6px}
+
+#out{max-height:320px; overflow:auto; padding:12px; border-radius:var(--radius); background:var(--bg); box-shadow:var(--border-sim); font-size:12px}
+#out:empty::before{content:"暂无操作输出"; color:var(--muted)}
+details>summary{cursor:pointer; color:var(--sub); user-select:none}
+iframe.mihomo{
+  width:100%; min-height:72vh; min-height:72dvh; background:var(--card);
+  border:0; border-radius:var(--radius-card); box-shadow:var(--border-sim);
+}
+.sec-intro{margin:0 0 16px; color:var(--sub); font-size:13.5px; max-width:65ch}
+
+/* Route test result */
+.rt-box{
+  margin-top:12px; padding:12px 14px; border-radius:var(--radius);
+  background:var(--bg); box-shadow:var(--border-sim); line-height:1.65;
+}
+.rt-box:empty{display:none}
+
+/* Toasts */
 #toasts{
-  position:fixed; left:50%; transform:translateX(-50%); z-index:70;
-  bottom:max(16px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px;
-  width:min(92vw,440px); pointer-events:none;
+  position:fixed; right:20px; bottom:max(20px,env(safe-area-inset-bottom)); z-index:90;
+  display:flex; flex-direction:column; gap:8px;
+  width:min(92vw,380px); pointer-events:none;
 }
 .toast{
   background:var(--card); box-shadow:var(--shadow-menu);
-  border-radius:var(--radius); padding:10px 12px; font-size:13px;
+  border-radius:var(--radius); padding:11px 14px; font-size:13px;
   white-space:pre-wrap; word-break:break-word; pointer-events:auto;
   border-left:3px solid var(--accent);
+  animation:toastIn .18s cubic-bezier(.22,1,.36,1);
 }
-.toast.ok{border-left-color:var(--ok)} .toast.bad{border-left-color:var(--danger)} .toast.wait{border-left-color:var(--warn)}
+.toast.ok{border-left-color:var(--ok)}
+.toast.bad{border-left-color:var(--danger)}
+.toast.wait{border-left-color:var(--warn)}
+@keyframes toastIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-.exit{
-  display:flex; align-items:center; gap:8px; padding:12px 0;
-  box-shadow:0 -1px 0 0 rgba(0,0,0,.06); flex-wrap:wrap;
+/* Built-in Precision Modal */
+.modal-backdrop{
+  position:fixed; inset:0; z-index:100;
+  background:rgba(11,14,19,.56);
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  display:flex; align-items:center; justify-content:center; padding:20px;
+  animation:fadeIn .15s ease-out;
 }
-.exit:first-child{box-shadow:none}
-[data-theme="dark"] .exit{box-shadow:0 -1px 0 0 rgba(255,255,255,.08)}
-.exit .name{font-weight:500} .exit .meta{color:var(--sub); font-size:12px; word-break:break-all}
-
-.bar{height:6px; background:var(--bg-recessed); border-radius:9999px; overflow:hidden}
-.bar>i{display:block; height:100%; background:var(--text); opacity:.75}
-#out{max-height:360px; overflow:auto}
-#chart{width:100%; height:220px; display:block}
-#latChart{width:100%; height:200px; display:block}
-.chart-tip{
-  position:fixed; z-index:80; pointer-events:none; background:var(--card);
-  border-radius:var(--radius); padding:7px 9px; font-size:12px; box-shadow:var(--shadow-menu); min-width:130px;
+.modal-card{
+  width:100%; max-width:440px; background:var(--card);
+  border-radius:14px; padding:22px 22px 18px;
+  box-shadow:var(--shadow-modal);
+  animation:modalIn .18s cubic-bezier(.22,1,.36,1);
 }
-.chart-tip .t{color:var(--sub); margin-bottom:4px}
-.chart-tip .d{display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; vertical-align:middle}
-.chart-tip b{float:right; margin-left:16px}
-#rulelist{max-height:340px; overflow:auto; margin-top:8px; border-radius:var(--radius); box-shadow:var(--border-sim)}
-.rrow{display:flex; gap:8px; align-items:center; padding:8px 10px; box-shadow:0 -1px 0 0 rgba(0,0,0,.06)}
-.rrow:first-child{box-shadow:none}
-.rrow .mono{flex:1; word-break:break-all}
-.rrow .idx{color:var(--sub); min-width:30px}
-.rrow button{min-height:32px; padding:0 10px}
-details>summary{cursor:pointer; color:var(--sub); user-select:none}
-iframe.mihomo{
-  width:100%; min-height:70vh; min-height:70dvh; background:var(--card);
-  border:0; border-radius:var(--radius-card); box-shadow:var(--border-sim);
-}
+.modal-title{font-size:16px; font-weight:600; margin:0 0 8px; letter-spacing:-.015em}
+.modal-msg{font-size:13.5px; color:var(--sub); margin:0 0 14px; line-height:1.55; white-space:pre-wrap}
+.modal-actions{display:flex; justify-content:flex-end; gap:8px; margin-top:18px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes modalIn{from{opacity:0;transform:scale(.97) translateY(4px)}to{opacity:1;transform:none}}
 
-.sec-intro{margin:0 0 20px; color:var(--sub); font-size:14px; max-width:60ch}
-
+/* Mobile & iOS Safari */
 @media (max-width:768px){
   .sidebar{display:none}
   .tabbar{
     display:flex; position:fixed; left:0; right:0; bottom:0; z-index:50;
     background:color-mix(in srgb, var(--card) 92%, transparent);
-    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
-    box-shadow:0 -1px 0 0 rgba(0,0,0,.08);
-    padding:6px 2px calc(6px + env(safe-area-inset-bottom));
-    overflow-x:auto; scrollbar-width:none; transition:transform .25s ease;
+    backdrop-filter:saturate(1.3) blur(16px); -webkit-backdrop-filter:saturate(1.3) blur(16px);
+    border-top:1px solid var(--line);
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    overflow-x:auto; scrollbar-width:none;
+    transition:transform .22s cubic-bezier(.22,1,.36,1);
   }
   .tabbar::-webkit-scrollbar{display:none}
   .tabbar.hide{transform:translateY(100%)}
   .tabbar a{
-    flex:1 0 auto; min-width:64px; text-align:center; color:var(--sub);
-    font-size:10px; padding:6px 0; min-height:44px; cursor:pointer; user-select:none;
+    flex:1 0 auto; min-width:58px; text-align:center; color:var(--sub);
+    font-size:10.5px; font-weight:500; padding:4px 2px; min-height:46px;
+    cursor:pointer; user-select:none;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
   }
-  .tabbar a .ic{display:block; font-size:11px; font-weight:500; letter-spacing:.02em; line-height:1.6; text-transform:uppercase}
-  .tabbar a.on{color:var(--text); font-weight:500}
-  main{padding:0 14px calc(84px + env(safe-area-inset-bottom))}
+  .tabbar a svg{width:19px; height:19px}
+  .tabbar a.on{color:var(--accent)}
+  .tabbar a:hover{text-decoration:none}
+  main{padding:0 14px calc(86px + env(safe-area-inset-bottom))}
   .topbar{height:52px}
-  .topbar .title{font-size:18px}
-  #toasts{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .topbar .title{font-size:17px}
+  #toasts{right:auto; left:50%; transform:translateX(-50%); bottom:calc(74px + env(safe-area-inset-bottom))}
   input[type=text],input[type=password]{flex:1 1 100%}
+  .card{padding:16px}
   .card .row>button{flex:1 1 auto}
-  .card>.row:first-child>button, .topbar button{flex:0 0 auto}
-  .settings-tabs{width:100%}
-  .exit .name{order:1; flex:1 1 100%} .exit .meta{order:2; flex:1 1 100%}
-  .exit button{order:3; flex:1 1 calc(50% - 4px)} .exit .pill{order:3; margin-left:auto}
+  .card-head button, .topbar button, .rrow button, .snap-row button{flex:0 0 auto}
+  .settings-tabs{width:100%; display:grid; grid-template-columns:repeat(4,1fr)}
+  .settings-tabs button{padding:0 6px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tiles .tile:last-child:nth-child(odd){grid-column:1 / -1}
+  .tile{padding:14px 14px}
+  .tile .tval{font-size:20px}
+  .exit .name{order:1; flex:1 1 100%}
+  .exit .meta{order:2; flex:1 1 100%}
+  .exit button{order:3; flex:1 1 calc(50% - 6px)}
+  .exit .pill{order:3; margin-left:auto}
   .exit select{order:3; flex:1 1 100%}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 </style>
 </head>
@@ -360,37 +613,83 @@ iframe.mihomo{
 
 <div id="login" class="login">
   <div class="logincard">
-    <div class="brand-mark">5GPN-X</div>
-    <p class="sub">网关控制台</p>
-    <div class="row"><input id="url" type="text" placeholder="https://你的域名:8444" autocomplete="off"></div>
-    <div class="row" style="margin-top:8px"><input id="token" type="password" placeholder="API 令牌" autocomplete="off"></div>
-    <div class="row" style="margin-top:16px">
-      <button class="primary grow" onclick="connect()">连接</button>
+    <div class="login-brand">
+      <div class="logo-box" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-mark">5GPN-X</div>
+        <p class="sub">多出口代理网关控制台</p>
+      </div>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="url">网关 API 地址</label>
+      <div class="row"><input id="url" type="text" placeholder="https://你的域名:8444" autocomplete="off"></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="token">API 令牌</label>
+      <div class="row"><input id="token" type="password" placeholder="粘贴 Bearer Token" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:18px">
+      <button class="primary grow" onclick="connect()">连接网关</button>
       <button onclick="clearCreds()">清除</button>
     </div>
     <div class="row small muted" id="conn" style="margin-top:12px">未连接</div>
-    <p class="hint">地址与令牌保存在本机浏览器中，下次打开自动连接；公用设备上请用「清除」退出。</p>
+    <p class="hint">地址与令牌保存在本机浏览器中，下次打开自动连接；公用设备上请使用「清除」退出。</p>
   </div>
 </div>
 
 <div id="app" class="layout hide">
   <aside class="sidebar">
-    <div class="brand"><span class="dot" id="brandDot"></span>5GPN-X</div>
-    <nav class="menu">
-      <a class="navitem on" data-section="dashboard">首页</a>
-      <a class="navitem" data-section="exits">出口</a>
-      <a class="navitem" data-section="rules">规则</a>
-      <a class="navitem" data-section="monitor">监控</a>
-      <a class="navitem" data-section="ai">AI 助手</a>
-      <a class="navitem" data-section="settings">设置</a>
+    <div class="brand">
+      <span class="brand-ic" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <span>5GPN-X</span>
+      <span class="dot" id="brandDot" title="网关连接状态"></span>
+    </div>
+    <nav class="menu" aria-label="主导航">
+      <a class="navitem on" data-section="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        首页
+      </a>
+      <a class="navitem" data-section="exits">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V9a3 3 0 0 1 3-3h6"/><path d="M15 3l3 3-3 3"/></svg>
+        出口
+      </a>
+      <a class="navitem" data-section="rules">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h13"/><path d="M18 11l3 3-3 3"/></svg>
+        规则
+      </a>
+      <a class="navitem" data-section="monitor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+        监控
+      </a>
+      <a class="navitem" data-section="ai">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg>
+        AI 助手
+      </a>
+      <a class="navitem" data-section="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+        设置
+      </a>
     </nav>
     <div class="sidefoot">
-      <select id="themeSel" onchange="setTheme(this.value)" title="主题">
+      <div class="theme-seg" id="themeSegSide" role="group" aria-label="主题切换">
+        <button type="button" data-theme-opt="system" onclick="setTheme('system')">系统</button>
+        <button type="button" data-theme-opt="light" onclick="setTheme('light')">浅色</button>
+        <button type="button" data-theme-opt="dark" onclick="setTheme('dark')">深色</button>
+      </div>
+      <select id="themeSel" class="hide" onchange="setTheme(this.value)" title="主题">
         <option value="system">跟随系统</option>
         <option value="dark">深色</option>
         <option value="light">浅色</option>
       </select>
-      <button onclick="clearCreds()">登出</button>
+      <button onclick="clearCreds()">退出登录</button>
       <div class="url" id="sideUrl"></div>
     </div>
   </aside>
@@ -403,83 +702,104 @@ iframe.mihomo{
     </header>
 
     <section id="sec-dashboard">
-      <p class="sec-intro">网关运行状态、实时吞吐与近端趋势（可选 24h / 12h / 6h / 1h / 5m）。</p>
-      <div class="tiles" id="tiles"></div>
-      <div class="panel-grid two">
-        <div class="card">
-          <div class="row">
-            <h2 class="grow">实时速率</h2>
-            <label class="muted small" style="display:flex;align-items:center;gap:6px;cursor:pointer">
-              <input type="checkbox" id="autoref" onchange="toggleAuto()" style="min-height:0;padding:0;box-shadow:none"> 自动刷新
-            </label>
+      <div class="cmd-strip">
+        <div class="cmd-top">
+          <div id="live" class="live-metrics">
+            <span class="muted small">实时吞吐加载中…</span>
           </div>
-          <div id="live" class="row" style="gap:14px;flex-wrap:wrap"><span class="muted small">尚未加载</span></div>
+          <label class="switch">
+            <input type="checkbox" id="autoref" onchange="toggleAuto()">
+            <span class="switch-track"></span>
+            <span>自动刷新</span>
+          </label>
         </div>
-        <div class="card">
-          <h2>服务状态</h2>
-          <div class="pills" id="services"></div>
+        <div class="quick-exits-bar">
+          <span class="quick-exits-label">快速切换出口</span>
+          <div id="quickExits" class="row" style="gap:6px"></div>
         </div>
       </div>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="panel-grid two">
+        <div class="card">
+          <div class="card-head">
+            <h2>服务健康</h2>
+            <span class="small muted tnum" id="svcSummary"></span>
+          </div>
+          <div class="svc-grid" id="services"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>mihomo 概览</h2>
+            <div class="row" style="gap:6px">
+              <button class="sm" onclick="loadMihomoOverview()">刷新</button>
+              <button class="sm" onclick="showSection('monitor')">完整面板</button>
+            </div>
+          </div>
+          <div id="mihomoCard" class="small muted">尚未加载</div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="chart-head">
-          <h2 class="grow">流量</h2>
+          <h2 class="grow">流量趋势</h2>
           <div class="seg" id="chartRange" role="group" aria-label="图表时间范围"></div>
           <span class="muted small" id="traffic_note"></span>
         </div>
         <canvas id="chart"></canvas>
-        <div class="pills" id="legend" style="margin-top:8px"></div>
+        <div class="pills" id="legend" style="margin-top:10px"></div>
       </div>
+
       <div class="card">
         <div class="chart-head">
-          <h2 class="grow">延迟</h2>
+          <h2 class="grow">出口延迟</h2>
           <span class="muted small" id="lat_note"></span>
         </div>
         <canvas id="latChart"></canvas>
-        <div class="pills" id="latLegend" style="margin-top:8px"></div>
-      </div>
-      <div class="card">
-        <div class="row"><h2 class="grow">mihomo 概览</h2><button onclick="loadMihomoOverview()">刷新</button></div>
-        <div id="mihomoCard" class="small muted">尚未加载</div>
+        <div class="pills" id="latLegend" style="margin-top:10px"></div>
       </div>
     </section>
 
     <section id="sec-exits" hidden>
-      <p class="sec-intro">管理出口节点、切换当前出口，并检查连通性与延迟。</p>
+      <p class="sec-intro">管理出口节点、切换当前出网模式，并批量检测连通性与真实延迟。</p>
       <div class="card">
-        <div class="row">
-          <h2 class="grow">出口列表</h2>
-          <button onclick="checkExits()">连通性</button>
-          <button onclick="loadExitLatency()">测延迟</button>
-          <button onclick="loadStatus()">刷新</button>
+        <div class="card-head">
+          <h2>出口列表</h2>
+          <div class="row" style="gap:6px">
+            <button onclick="checkExits()">检测连通性</button>
+            <button onclick="loadExitLatency()">测延迟</button>
+            <button onclick="loadStatus()">刷新</button>
+          </div>
         </div>
         <div id="exits"></div>
-        <div id="checkResult" style="margin-top:8px"></div>
+        <div id="checkResult" style="margin-top:10px"></div>
       </div>
       <div class="card" id="ex_card">
         <h2 id="ex_title">添加出口</h2>
         <div class="row"><input id="ex_name" type="text" placeholder="出口名（字母/数字/中文/_/-，1-16 字符）" autocomplete="off"></div>
         <div class="row">
           <textarea id="ex_cfg" spellcheck="false" placeholder="socks5://用户:密码@host:端口
-或 socks5h://…  /  ss://…  /  整段 WireGuard [Interface]/[Peer]
+或 socks5h://…  /  ss://…  /  vless://…  /  hysteria2://…  /  masque://…  /  整段 WireGuard [Interface]/[Peer]
 密码含 @ : / # 等特殊字符直接一行原样粘贴即可"></textarea>
         </div>
         <div class="row">
-          <button class="primary" id="ex_btn" onclick="addExit()">添加</button>
+          <button class="primary" id="ex_btn" onclick="addExit()">添加出口</button>
           <button id="ex_cancel" class="hide" onclick="cancelEditExit()">取消</button>
         </div>
       </div>
     </section>
 
     <section id="sec-rules" hidden>
-      <p class="sec-intro">先测路由、再改单条或规则组；整份规则编辑放在底部折叠区。</p>
-      <div class="panel-grid two">
+      <p class="sec-intro">先测域名命中，再维护单条规则或规则组；整份规则文本编辑位于底部折叠区。</p>
+      <div class="panel-grid even">
         <div class="card">
           <h2>域名路由测试</h2>
           <div class="row">
             <input id="rt_domain" type="text" placeholder="www.example.com" autocomplete="off">
             <button onclick="routeTest()">测试</button>
           </div>
-          <div id="rt_result" class="small" style="margin-top:8px"></div>
+          <div id="rt_result" class="rt-box small"></div>
         </div>
         <div class="card">
           <h2>一键定向（域名 → 出口）</h2>
@@ -491,7 +811,10 @@ iframe.mihomo{
         </div>
       </div>
       <div class="card">
-        <h2>单条规则</h2>
+        <div class="card-head">
+          <h2>单条规则</h2>
+          <span class="muted small tnum" id="r_count"></span>
+        </div>
         <div class="row">
           <select id="r_type">
             <option>DOMAIN-SUFFIX</option><option>DOMAIN</option><option>DOMAIN-KEYWORD</option>
@@ -505,15 +828,14 @@ iframe.mihomo{
           <button id="cancelEditBtn" class="hide" onclick="cancelEdit()">取消</button>
         </div>
         <div class="row">
-          <input id="r_filter" type="text" placeholder="过滤规则…" oninput="renderRuleList()" autocomplete="off">
-          <span class="muted small" id="r_count"></span>
+          <input id="r_filter" type="text" placeholder="按关键词过滤规则…" oninput="renderRuleList()" autocomplete="off">
         </div>
         <div id="rulelist"></div>
       </div>
       <div class="card">
         <h2>规则组（分类 → 出口）</h2>
         <div id="policy"></div>
-        <div class="row" style="margin-top:10px">
+        <div class="row" style="margin-top:12px">
           <input id="g_name" type="text" placeholder="新规则组名" autocomplete="off">
           <select id="g_tgt"></select>
           <button onclick="createGroup()">新建组</button>
@@ -521,41 +843,45 @@ iframe.mihomo{
       </div>
       <div class="card">
         <details>
-          <summary style="margin-bottom:0">
-            <span style="font-size:14px;font-weight:500;color:var(--text)">分流规则（整份编辑）</span>
+          <summary>
+            <span style="font-size:14px;font-weight:600;color:var(--text)">分流规则（整份编辑）</span>
             <span class="muted small" id="rules_meta" style="margin-left:8px"></span>
           </summary>
-          <div class="row" style="margin-top:12px"><textarea id="rules" spellcheck="false" style="min-height:220px"></textarea></div>
+          <div class="row" style="margin-top:12px"><textarea id="rules" spellcheck="false" style="min-height:240px"></textarea></div>
           <div class="row"><button class="primary" onclick="saveRules()">保存并应用</button></div>
         </details>
       </div>
     </section>
 
     <section id="sec-monitor" hidden>
-      <p class="sec-intro">smart 出口启用后，这里显示 Clash API 统计与完整 metacubexd 面板。</p>
+      <p class="sec-intro">smart 出口启用后展示回环 Clash API 实时统计与完整 metacubexd 面板。</p>
       <div class="card">
-        <div class="row"><h2 class="grow">mihomo 概览</h2><button onclick="loadMihomoOverview()">刷新</button></div>
+        <div class="card-head">
+          <h2>mihomo 概览</h2>
+          <button class="sm" onclick="loadMihomoOverview()">刷新</button>
+        </div>
         <div id="mihomoOverview" class="small muted">尚未加载</div>
         <p class="lede" style="margin-top:12px;margin-bottom:0">
-          数据来自 smart 实例的回环 Clash API（127.0.0.1:9090，仅本机）；api-server 在服务端注入 secret 反代，
-          令牌不出服务器。切到 smart 出口后此处显示连接数、内存与规则命中 Top5。
+          数据来自 smart 实例回环 Clash API（127.0.0.1:9090，仅本机）；api-server 在服务端注入 secret 反代，令牌不出服务器。
         </p>
       </div>
       <div class="card">
         <h2>完整面板（metacubexd）</h2>
-        <div class="muted small" style="margin-bottom:12px" id="xdhint">完整面板后端地址填 <span class="mono">https://&lt;你的域名&gt;:8444/api/mihomo/proxy</span>，<b>secret 留空</b>（面板与 API 同源，首次打开后浏览器自动携带会话 cookie）。控制台跨站托管时面板在新标签页打开。</div>
+        <div class="muted small" style="margin-bottom:12px" id="xdhint">
+          完整面板后端地址填 <span class="mono">https://&lt;你的域名&gt;:8444/api/mihomo/proxy</span>，<b>secret 留空</b>（面板与 API 同源时自动内嵌；跨站托管如 Vercel 时请通过新标签页打开以携带第一方会话 cookie）。
+        </div>
         <iframe class="mihomo" id="xdframe" data-src="/mihomo/index.html" title="mihomo 面板"></iframe>
         <a class="btn primary" id="xdtab" hidden target="_blank" rel="noopener" href="#">新标签页打开完整面板</a>
       </div>
     </section>
 
     <section id="sec-ai" hidden>
-      <p class="sec-intro">用自然语言生成分流方案；配置保存在服务器，密钥不会回显。</p>
+      <p class="sec-intro">用自然语言生成分流方案；接口配置保存在服务器，密钥不会回显。</p>
       <div class="card">
         <h2>AI 接口配置</h2>
         <details id="aiCfgBox">
-          <summary class="small muted">OpenAI 兼容接口（base_url / key / model）—— 状态：<span id="ai_cfg_state">未知</span></summary>
-          <div class="row" style="margin-top:10px"><input id="ai_base" type="text" placeholder="https://api.openai.com/v1" autocomplete="off"></div>
+          <summary class="small muted">OpenAI 兼容接口（base_url / key / model） · 状态：<span id="ai_cfg_state">未知</span></summary>
+          <div class="row" style="margin-top:12px"><input id="ai_base" type="text" placeholder="https://api.openai.com/v1" autocomplete="off"></div>
           <div class="row">
             <input id="ai_key" type="password" placeholder="API Key（只保存在服务器）" autocomplete="off">
             <input id="ai_model" type="text" placeholder="模型，如 gpt-4o-mini" autocomplete="off">
@@ -573,7 +899,7 @@ iframe.mihomo{
     </section>
 
     <section id="sec-settings" hidden>
-      <p class="sec-intro">网络策略、运维诊断与连接凭据。按分组浏览，避免一长串卡片。</p>
+      <p class="sec-intro">网络策略、运维自检、快照备份与访问安全控制。</p>
       <div class="settings-tabs" role="tablist">
         <button type="button" data-settings-tab="network" class="on">网络</button>
         <button type="button" data-settings-tab="ops">运维</button>
@@ -584,80 +910,83 @@ iframe.mihomo{
       <div data-settings-panel="network">
         <div class="card">
           <h2>客户端网段</h2>
-          <p class="lede">私网客户端来自这些 IPv4 CIDR 时走劫持/透明代理策略（默认 <span class="mono">172.22.0.0/16</span>；单个 IP 用 <span class="mono">/32</span>；多段用英文逗号分隔）。改后会刷新 mosdns；managed 防火墙会尝试同步白名单。</p>
+          <p class="lede">私网客户端来自这些 IPv4 CIDR 时走劫持/透明代理策略（默认 <span class="mono">172.22.0.0/16</span>；单个 IP 用 <span class="mono">/32</span>；多段用英文逗号分隔）。改后会刷新 mosdns 与 wa-shim / quic-proxy 白名单。</p>
           <div class="row">
             <input id="cidr_val" type="text" placeholder="例如 172.22.0.0/16,172.31.11.94/32" autocomplete="off" style="flex:1" class="mono">
             <button class="primary" onclick="saveClientCidr()">保存</button>
             <button onclick="detectClientCidr()">探测</button>
             <button onclick="loadClientCidr()">刷新</button>
           </div>
-          <div id="cidr_hint" class="muted small" style="margin-top:6px"></div>
+          <div id="cidr_hint" class="muted small" style="margin-top:8px"></div>
         </div>
-        <div class="card">
-          <h2>首次运行提示</h2>
-          <div class="muted small">建议依次确认：客户端网段 → 添加出口 → 运行 doctor 自检。API 默认只绑定 <span class="mono">127.0.0.1</span>；如需公网访问，请在服务器上显式配置 <span class="mono">API_BIND=0.0.0.0</span> 并限制防火墙来源。</div>
+
+        <div class="panel-grid even">
+          <div class="card">
+            <div class="card-head"><h2>私网 SOCKS5</h2><span class="pill" id="socks_badge">加载中</span></div>
+            <p class="lede">仅客户端网段可访问的用户名/密码 SOCKS5（默认端口 <span class="mono">38443</span>，支持 TCP + UDP ASSOCIATE，出站跟随当前出口）。</p>
+            <div id="socks_state" class="kv-box mono">加载中…</div>
+            <div class="row">
+              <button class="primary" onclick="socksAction('enable')">开启</button>
+              <button class="danger" onclick="socksAction('disable')">关闭</button>
+              <button onclick="socksAction('reset-creds')">重置密码</button>
+              <button onclick="loadClientSocks()">刷新</button>
+            </div>
+            <div id="socks_creds" class="cred-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>私网 HTTP/HTTPS 代理</h2><span class="pill" id="http_proxy_badge">加载中</span></div>
+            <p class="lede">仅客户端网段可访问的用户名/密码正向代理（默认端口 <span class="mono">38444</span>，支持 HTTP 与 HTTPS CONNECT，出站跟随当前出口）。</p>
+            <div id="http_proxy_state" class="kv-box mono">加载中…</div>
+            <div class="row">
+              <button class="primary" onclick="httpProxyAction('enable')">开启</button>
+              <button class="danger" onclick="httpProxyAction('disable')">关闭</button>
+              <button onclick="httpProxyAction('reset-creds')">重置密码</button>
+              <button onclick="loadClientHttpProxy()">刷新</button>
+            </div>
+            <div id="http_proxy_creds" class="cred-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>私网 MTProto</h2><span class="pill" id="mtproto_badge">加载中</span></div>
+            <p class="lede">仅客户端网段可访问的 Telegram MTProto 代理（固定端口 <span class="mono">5753</span>，classic）。密钥为 <span class="mono">32</span> 位 hex，可直接填进 Telegram。</p>
+            <div id="mtproto_state" class="kv-box mono">加载中…</div>
+            <div class="row">
+              <input id="mtproto_secret" type="text" placeholder="32 位 hex（Telegram 同款，如 2cf16b88…）" autocomplete="off" style="flex:1" class="mono">
+            </div>
+            <div class="row">
+              <button class="primary" onclick="mtprotoAction('enable')">开启</button>
+              <button class="danger" onclick="mtprotoAction('disable')">关闭</button>
+              <button onclick="mtprotoAction('set-secret')">保存密钥</button>
+              <button onclick="mtprotoAction('generate-secret')">生成密钥</button>
+              <button onclick="loadClientMtproto()">刷新</button>
+            </div>
+            <div id="mtproto_creds" class="cred-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>远程 Clash 面板 API</h2><span class="pill" id="clash_remote_badge">加载中</span></div>
+            <p class="lede">HTTPS 专用端口（默认 <span class="mono">9443</span>）供 Sphere / Neko Dash 等第三方面板连接，复用网关 TLS 证书（自动热重载），独立远程密钥。</p>
+            <div id="clash_remote_state" class="kv-box mono">加载中…</div>
+            <div class="row">
+              <input id="clash_remote_extra" type="text" placeholder="额外允许 CIDR，如 203.0.113.10/32（可空）" autocomplete="off" style="flex:1" class="mono">
+              <button onclick="clashRemoteSetExtra()">保存额外网段</button>
+            </div>
+            <div class="row">
+              <button class="primary" onclick="clashRemoteAction('enable')">开启</button>
+              <button class="danger" onclick="clashRemoteAction('disable')">关闭</button>
+              <button onclick="clashRemoteAction('reset-secret')">重置密钥</button>
+              <button onclick="loadClashRemote()">刷新</button>
+            </div>
+            <div id="clash_remote_creds" class="cred-box"></div>
+          </div>
         </div>
-        <div class="card">
-          <h2>私网 SOCKS5</h2>
-          <p class="lede">可选：仅客户端网段可访问的用户名/密码 SOCKS5（默认端口 <span class="mono">38443</span>，出站跟随当前出口）。手机 Telegram 可填网关公网 IP + 端口。</p>
-          <div id="socks_state" class="mono small" style="margin-bottom:8px">（加载中…）</div>
-          <div class="row">
-            <button class="primary" onclick="socksAction('enable')">开启</button>
-            <button class="danger" onclick="socksAction('disable')">关闭</button>
-            <button onclick="socksAction('reset-creds')">重置密码</button>
-            <button onclick="loadClientSocks()">刷新</button>
-          </div>
-          <div id="socks_creds" class="mono small" style="margin-top:8px;white-space:pre-wrap"></div>
-        </div>
-        <div class="card">
-          <h2>私网 HTTP/HTTPS 代理</h2>
-          <p class="lede">可选：仅客户端网段可访问的用户名/密码正向代理（默认端口 <span class="mono">38444</span>，支持普通 HTTP 与 HTTPS CONNECT，出站跟随当前出口）。</p>
-          <div id="http_proxy_state" class="mono small" style="margin-bottom:8px">（加载中…）</div>
-          <div class="row">
-            <button class="primary" onclick="httpProxyAction('enable')">开启</button>
-            <button class="danger" onclick="httpProxyAction('disable')">关闭</button>
-            <button onclick="httpProxyAction('reset-creds')">重置密码</button>
-            <button onclick="loadClientHttpProxy()">刷新</button>
-          </div>
-          <div id="http_proxy_creds" class="mono small" style="margin-top:8px;white-space:pre-wrap"></div>
-        </div>
-        <div class="card">
-          <h2>私网 MTProto</h2>
-          <p class="lede">可选：仅客户端网段可访问的 Telegram MTProto 代理（固定端口 <span class="mono">5753</span>，classic）。密钥为 <span class="mono">32</span> 位 hex，可直接填进 Telegram。</p>
-          <div id="mtproto_state" class="mono small" style="margin-bottom:8px">（加载中…）</div>
-          <div class="row">
-            <input id="mtproto_secret" type="text" placeholder="32 位 hex（Telegram 同款，如 2cf16b88…）" autocomplete="off" style="flex:1" class="mono">
-          </div>
-          <div class="row">
-            <button class="primary" onclick="mtprotoAction('enable')">开启</button>
-            <button class="danger" onclick="mtprotoAction('disable')">关闭</button>
-            <button onclick="mtprotoAction('set-secret')">保存密钥</button>
-            <button onclick="mtprotoAction('generate-secret')">生成密钥</button>
-            <button onclick="loadClientMtproto()">刷新</button>
-          </div>
-          <div id="mtproto_creds" class="mono small" style="margin-top:8px;white-space:pre-wrap"></div>
-        </div>
-        <div class="card">
-          <h2>远程 Clash 面板 API</h2>
-          <p class="lede">可选：HTTPS 专用端口（默认 <span class="mono">9443</span>）供 Sphere / Neko Dash / Sparxie 等第三方面板连接。复用网关 TLS 证书；专用远程密钥（与 loopback Clash secret 隔离）；默认允许客户端网段，可额外添加公网管理 IP。</p>
-          <div id="clash_remote_state" class="mono small" style="margin-bottom:8px">（加载中…）</div>
-          <div class="row">
-            <input id="clash_remote_extra" type="text" placeholder="额外允许 CIDR，如 203.0.113.10/32（可空）" autocomplete="off" style="flex:1" class="mono">
-            <button onclick="clashRemoteSetExtra()">保存额外网段</button>
-          </div>
-          <div class="row">
-            <button class="primary" onclick="clashRemoteAction('enable')">开启</button>
-            <button class="danger" onclick="clashRemoteAction('disable')">关闭</button>
-            <button onclick="clashRemoteAction('reset-secret')">重置密钥</button>
-            <button onclick="loadClashRemote()">刷新</button>
-          </div>
-          <div id="clash_remote_creds" class="mono small" style="margin-top:8px;white-space:pre-wrap"></div>
-        </div>
+
         <div class="card">
           <h2>DNS 直连域名</h2>
-          <p class="lede">私网客户端默认把非 ChinaList 域名解析成网关 IP。把 SSH 等主机名加入此名单后返回真实 A 记录。公网 DoT 本身不劫持。</p>
-          <div class="row"><input id="dd_add" type="text" placeholder="例如 box2.example.com 或 servers.example.com" autocomplete="off" style="flex:1"></div>
+          <p class="lede">私网客户端默认将非 ChinaList 域名解析到网关 IP。把 SSH 等主机名加入此名单后返回真实 A 记录；公网 DoT 本身不劫持。</p>
           <div class="row">
+            <input id="dd_add" type="text" placeholder="例如 box2.example.com 或 servers.example.com" autocomplete="off" style="flex:1">
             <button class="primary" onclick="addDirectDomain()">添加</button>
             <button onclick="loadDirectDomains()">刷新</button>
           </div>
@@ -665,11 +994,16 @@ iframe.mihomo{
             <summary id="dd_summary" class="small muted">名单（加载中…）</summary>
             <div id="dd_list" class="muted small" style="margin-top:8px">（加载中…）</div>
           </details>
-          <details style="margin-top:12px">
+          <details style="margin-top:10px">
             <summary class="small muted">整份编辑</summary>
             <div class="row" style="margin-top:8px"><textarea id="dd_text" spellcheck="false" placeholder="每行一个域名" style="min-height:120px"></textarea></div>
             <div class="row"><button onclick="saveDirectDomains()">保存整份名单</button></div>
           </details>
+        </div>
+
+        <div class="card">
+          <h2>部署与安全提示</h2>
+          <div class="muted small">推荐检查顺序：客户端网段 → 添加出口 → 运行 doctor 自检。API 默认仅绑定 <span class="mono">127.0.0.1</span>；若公网开放 <span class="mono">8444</span>，建议在「连接」页配置 API 来源白名单并配合主机防火墙限制来源。</div>
         </div>
       </div>
 
@@ -677,31 +1011,51 @@ iframe.mihomo{
         <div class="card">
           <h2>运维自检 / 诊断报告 / 运行时快照</h2>
           <div class="row">
-            <button onclick="runDoctor()">doctor 自检</button>
-            <button onclick="downloadReport()">下载诊断报告结果</button>
-            <button onclick="loadSnapshots()">快照列表</button>
+            <button class="primary" onclick="runDoctor()">运行 doctor 自检</button>
+            <button onclick="downloadReport()">下载诊断报告</button>
+            <button onclick="loadSnapshots()">刷新快照列表</button>
             <button onclick="createSnapshot()">创建快照</button>
-            <button class="danger" onclick="restoreSnapshot()">恢复快照</button>
-            <button class="danger" onclick="deleteSnapshot()">删除快照</button>
+            <button class="danger" onclick="restoreSnapshot()">按 ID 恢复</button>
+            <button class="danger" onclick="deleteSnapshot()">按 ID 删除</button>
           </div>
-          <div id="ops_result" class="ops-plain small" style="margin-top:8px"></div>
+          <div id="ops_result" class="ops-plain small"></div>
         </div>
-        <div class="card">
-          <h2>规则集</h2>
-          <div class="row"><button onclick="updateRules()">更新 GFWList/ChinaList</button></div>
-        </div>
-        <div class="card">
-          <h2>组件版本</h2>
-          <div class="row small"><span class="muted grow">metacubexd 面板</span><span class="mono" id="comp_webui">-</span></div>
-          <div class="row small"><span class="muted grow">mihomo 引擎</span><span class="mono" id="comp_mihomo">-</span></div>
-          <div class="row">
-            <button onclick="loadComponents(true)">检查更新</button>
-            <button onclick="updateComponent('metacubexd')">升级面板</button>
-            <button onclick="updateComponent('mihomo')">升级引擎</button>
+
+        <div class="panel-grid even">
+          <div class="card">
+            <div class="card-head">
+              <h2>出口自动故障转移（Failover）</h2>
+              <span class="pill" id="fo_badge">加载中</span>
+            </div>
+            <p class="lede">每 60 秒探测当前出口连通性，连续失败 3 次后自动切换至下一个健康候选出口（含防抖冷却保护，默认关闭）。</p>
+            <div id="fo_state" class="kv-box mono">加载中…</div>
+            <div class="row">
+              <input id="fo_order" type="text" placeholder="候选顺序（逗号分隔，如 JP,HK,SG,US）" autocomplete="off" class="mono">
+              <button onclick="failoverAction('order')">保存顺序</button>
+            </div>
+            <div class="row">
+              <button class="primary" onclick="failoverAction('on')">开启自愈</button>
+              <button class="danger" onclick="failoverAction('off')">关闭自愈</button>
+              <button onclick="loadFailover()">刷新</button>
+            </div>
           </div>
-          <div class="row">
-            <button onclick="updateComponent('metacubexd', true)">指定面板版本</button>
-            <button onclick="updateComponent('mihomo', true)">指定引擎版本</button>
+
+          <div class="card">
+            <h2>组件版本与规则集</h2>
+            <div class="kv-box">
+              <div class="row small"><span class="muted grow">metacubexd 面板</span><span class="mono" id="comp_webui">-</span></div>
+              <div class="row small" style="margin-top:8px"><span class="muted grow">mihomo 引擎</span><span class="mono" id="comp_mihomo">-</span></div>
+            </div>
+            <div class="row">
+              <button onclick="loadComponents(true)">检查更新</button>
+              <button onclick="updateComponent('metacubexd')">升级面板</button>
+              <button onclick="updateComponent('mihomo')">升级引擎</button>
+            </div>
+            <div class="row">
+              <button onclick="updateComponent('metacubexd', true)">指定面板版本</button>
+              <button onclick="updateComponent('mihomo', true)">指定引擎版本</button>
+              <button onclick="updateRules()">更新 GFWList/ChinaList</button>
+            </div>
           </div>
         </div>
       </div>
@@ -709,76 +1063,188 @@ iframe.mihomo{
       <div data-settings-panel="backup" hidden>
         <div class="card">
           <h2>轻量配置包（非运行时快照）</h2>
-          <p class="lede">配置包只包含可导入的轻量配置；运行时快照用于服务器本机回滚，见「运维」中的运行时快照。</p>
+          <p class="lede">轻量配置包仅包含可迁移的出口、规则、策略与客户端网段配置；如需整机运行态回滚，请前往「运维」页使用运行时快照。</p>
           <div class="row">
-            <button onclick="backupConfig()">下载轻量配置包</button>
+            <button class="primary" onclick="backupConfig()">下载轻量配置包</button>
             <input type="file" id="restoreFile" accept=".tar.gz,.tgz,application/gzip" class="hide" onchange="restoreConfig(this)">
             <button onclick="$('restoreFile').click()">恢复轻量配置包</button>
+            <button onclick="showSettingsPanel('ops');loadSnapshots()">查看运行时快照</button>
           </div>
         </div>
       </div>
 
       <div data-settings-panel="account" hidden>
-        <div class="card">
-          <h2>连接</h2>
-          <div class="row small">
-            <span class="muted">API 地址</span><span class="mono grow" id="set_url">-</span>
-            <button onclick="copyText(BASE)">复制</button>
-            <a class="btn" id="consoleLink" hidden href="/console">同源 /console</a>
+        <div class="panel-grid even">
+          <div class="card">
+            <h2>连接与令牌管理</h2>
+            <div class="kv-box">
+              <div class="small muted" style="margin-bottom:4px">API 地址</div>
+              <div class="row small">
+                <span class="mono grow" id="set_url" style="overflow-wrap:anywhere">-</span>
+                <button class="sm" onclick="copyText(BASE)">复制</button>
+                <a class="btn sm" id="consoleLink" hidden href="/console">同源 /console</a>
+              </div>
+              <div class="small muted" style="margin:10px 0 4px">API 令牌</div>
+              <div class="row small">
+                <span class="mono grow" id="set_tok" style="overflow-wrap:anywhere">-</span>
+                <button class="sm" id="tokBtn" onclick="revealTok()">显示</button>
+                <button class="sm" onclick="copyText(TOKEN)">复制</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="muted small grow">界面主题</span>
+              <select id="themeSelS" onchange="setTheme(this.value)">
+                <option value="system">跟随系统</option>
+                <option value="dark">深色</option>
+                <option value="light">浅色</option>
+              </select>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="danger" onclick="rotateApiToken()">轮换 API 令牌</button>
+              <button class="danger" onclick="clearCreds()">登出并清除凭据</button>
+            </div>
+            <div id="rotate_result" class="cred-box"></div>
           </div>
-          <div class="row small">
-            <span class="muted">API 令牌</span><span class="mono grow" id="set_tok">-</span>
-            <button id="tokBtn" onclick="revealTok()">显示</button>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>API 来源白名单</h2>
+              <span class="small muted mono" id="allow_my_ip"></span>
+            </div>
+            <p class="lede">名单为空时不限制来源（回环始终放行）；一旦添加条目，名单外 IP 访问 API/WebUI 将立即返回 403，请先确认已包含当前管理 IP。</p>
+            <div class="row">
+              <input id="allow_cidr_in" type="text" placeholder="例如 203.0.113.10/32 或 100.64.0.0/10" autocomplete="off" class="mono">
+              <button class="primary" onclick="addApiAllow()">添加</button>
+              <button onclick="loadApiAllow()">刷新</button>
+            </div>
+            <div id="allow_list" style="margin-top:10px"></div>
           </div>
-          <div class="row">
-            <span class="muted small grow">主题</span>
-            <select id="themeSelS" onchange="setTheme(this.value)">
-              <option value="system">跟随系统</option>
-              <option value="dark">深色</option>
-              <option value="light">浅色</option>
-            </select>
-          </div>
-          <div class="row"><button class="danger" onclick="clearCreds()">登出并清除凭据</button></div>
         </div>
+
         <div class="card">
-          <div class="row"><h2 class="grow">操作输出</h2><button onclick="$('out').textContent=''">清空</button></div>
+          <div class="card-head">
+            <h2>操作输出</h2>
+            <button class="sm" onclick="$('out').textContent=''">清空</button>
+          </div>
           <div id="out" class="mono"></div>
         </div>
       </div>
     </section>
   </main>
 
-  <nav class="tabbar">
-    <a data-section="dashboard" class="on"><span class="ic">Home</span>首页</a>
-    <a data-section="exits"><span class="ic">Exit</span>出口</a>
-    <a data-section="rules"><span class="ic">Rules</span>规则</a>
-    <a data-section="monitor"><span class="ic">Mon</span>监控</a>
-    <a data-section="ai"><span class="ic">AI</span>AI 助手</a>
-    <a data-section="settings"><span class="ic">Set</span>设置</a>
+  <nav class="tabbar" aria-label="底部导航">
+    <a data-section="dashboard" class="on">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      首页
+    </a>
+    <a data-section="exits">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V9a3 3 0 0 1 3-3h6"/><path d="M15 3l3 3-3 3"/></svg>
+      出口
+    </a>
+    <a data-section="rules">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h13"/><path d="M18 11l3 3-3 3"/></svg>
+      规则
+    </a>
+    <a data-section="monitor">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+      监控
+    </a>
+    <a data-section="ai">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+      AI 助手
+    </a>
+    <a data-section="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+      设置
+    </a>
   </nav>
 </div>
+
 <div id="toasts"></div>
+<div id="modalHost"></div>
 
 <script>
-
 const $ = id => document.getElementById(id);
 let BASE = "", TOKEN = "";
 let RULES = [], lastTraffic = null, lastLatency = null, EDIT_IDX = null, LAT = {}, AIPLAN = null, EDIT_EXIT = null;
+const HIDDEN_TRAFFIC = new Set(), HIDDEN_LAT = new Set();
 
-/* ===================== Task 6：主题系统（跟随系统 / 深色 / 浅色） ===================== */
+/* ===================== Built-in Modal System ===================== */
+function uiConfirm(title, message, opts){
+  opts = opts || {};
+  return new Promise(resolve=>{
+    const host = $("modalHost");
+    const bd = document.createElement("div"); bd.className = "modal-backdrop";
+    const card = document.createElement("div"); card.className = "modal-card";
+    card.setAttribute("role","dialog"); card.setAttribute("aria-modal","true");
+    card.innerHTML = `<h3 class="modal-title">${esc(title)}</h3><p class="modal-msg">${esc(message)}</p>`+
+      `<div class="modal-actions">`+
+      `<button type="button" data-act="cancel">${esc(opts.cancelText||"取消")}</button>`+
+      `<button type="button" class="${opts.danger?"danger-solid":"primary"}" data-act="ok">${esc(opts.okText||"确认")}</button>`+
+      `</div>`;
+    bd.appendChild(card); host.appendChild(bd);
+    const done = v => { document.removeEventListener("keydown", onKey); bd.remove(); resolve(v); };
+    const onKey = e => { if(e.key==="Escape") done(false); if(e.key==="Enter") done(true); };
+    document.addEventListener("keydown", onKey);
+    bd.addEventListener("click", e=>{ if(e.target===bd) done(false); });
+    card.querySelector('[data-act="cancel"]').addEventListener("click", ()=>done(false));
+    const okBtn = card.querySelector('[data-act="ok"]');
+    okBtn.addEventListener("click", ()=>done(true));
+    okBtn.focus();
+  });
+}
+
+function uiPrompt(title, message, opts){
+  opts = opts || {};
+  return new Promise(resolve=>{
+    const host = $("modalHost");
+    const bd = document.createElement("div"); bd.className = "modal-backdrop";
+    const card = document.createElement("div"); card.className = "modal-card";
+    card.setAttribute("role","dialog"); card.setAttribute("aria-modal","true");
+    card.innerHTML = `<h3 class="modal-title">${esc(title)}</h3>`+
+      (message?`<p class="modal-msg">${esc(message)}</p>`:"")+
+      `<div class="row"><input type="text" class="${opts.mono?"mono":""}" id="_mp_in" autocomplete="off"></div>`+
+      `<div class="modal-actions">`+
+      `<button type="button" data-act="cancel">取消</button>`+
+      `<button type="button" class="${opts.danger?"danger-solid":"primary"}" data-act="ok">${esc(opts.okText||"确定")}</button>`+
+      `</div>`;
+    bd.appendChild(card); host.appendChild(bd);
+    const inp = card.querySelector("#_mp_in");
+    inp.value = opts.defaultValue || "";
+    inp.placeholder = opts.placeholder || "";
+    const done = v => { document.removeEventListener("keydown", onKey); bd.remove(); resolve(v); };
+    const onKey = e => {
+      if(e.key==="Escape") done(null);
+      if(e.key==="Enter"){ e.preventDefault(); done(inp.value); }
+    };
+    document.addEventListener("keydown", onKey);
+    bd.addEventListener("click", e=>{ if(e.target===bd) done(null); });
+    card.querySelector('[data-act="cancel"]').addEventListener("click", ()=>done(null));
+    card.querySelector('[data-act="ok"]').addEventListener("click", ()=>done(inp.value));
+    inp.focus(); inp.select();
+  });
+}
+
+/* ===================== Theme System ===================== */
 const THEME_KEY="theme";  // "system" | "light" | "dark"
-function applyTheme(t){const d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme",d?"dark":"light");
+function applyTheme(t){
+  const d = t==="dark" || (t==="system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme", d?"dark":"light");
   if(lastTraffic) drawChart(lastTraffic);
-  if(lastLatency) drawLatency(lastLatency);}
+  if(lastLatency) drawLatency(lastLatency);
+}
 applyTheme(localStorage.getItem(THEME_KEY)||"system");
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>applyTheme(localStorage.getItem(THEME_KEY)||"system"));
 function setTheme(t){ localStorage.setItem(THEME_KEY,t); applyTheme(t); syncThemeSel(); }
-function syncThemeSel(){ const t=localStorage.getItem(THEME_KEY)||"system";
-  ["themeSel","themeSelM","themeSelS"].forEach(id=>{ const el=$(id); if(el) el.value=t; }); }
-function cssVar(n){ return getComputedStyle(document.body).getPropertyValue(n).trim() || "#888"; }
+function syncThemeSel(){
+  const t = localStorage.getItem(THEME_KEY)||"system";
+  ["themeSel","themeSelM","themeSelS"].forEach(id=>{ const el=$(id); if(el) el.value=t; });
+  document.querySelectorAll("[data-theme-opt]").forEach(b=>b.classList.toggle("on", b.dataset.themeOpt===t));
+}
+syncThemeSel();
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#888"; }
 
-/* 移动端底栏自动隐藏：向下滚动阅读时收起，向上回滚时出现（iOS 友好 passive 监听） */
+/* Mobile tabbar auto-hide on downward scroll */
 (function(){
   const m=document.querySelector("main"), bar=document.querySelector(".tabbar");
   if(!m||!bar) return;
@@ -791,10 +1257,9 @@ function cssVar(n){ return getComputedStyle(document.body).getPropertyValue(n).t
   },{passive:true});
 })();
 
-/* ===================== Task 6：壳导航（六 section + 移动端可滑动底栏） ===================== */
+/* ===================== Navigation ===================== */
 const SEC_TITLE = { dashboard:"首页", exits:"出口", rules:"规则", monitor:"监控", ai:"AI 助手", settings:"设置" };
 
-/* Settings IA: sub-panels within settings section */
 function showSettingsPanel(panel){
   const allowed=["network","ops","backup","account"];
   if(!allowed.includes(panel)) panel="network";
@@ -820,54 +1285,58 @@ function showSection(sec){
   localStorage.setItem("pgw_sec", sec);
   onEnter(sec);
 }
-/* 进入各 section 时按需加载数据（monitor 的 iframe 懒加载在 Part C 接线） */
 function onEnter(sec){
-  if(sec!=="dashboard") stopAuto();   // 离开首页即停 2s/20s 轮询；回首页由 startAuto() 按 autoref 偏好恢复
+  if(sec!=="dashboard") stopAuto();
   if(sec==="dashboard"){ loadStatus(); loadTraffic(); loadLatency(); loadLive(); startAuto(); loadMihomoOverview(); }
   else if(sec==="exits"){ loadStatus(); }
   else if(sec==="rules"){ loadStatus(); loadRules(); }
   else if(sec==="monitor"){ loadMihomoOverview(); loadXdFrame(); }
   else if(sec==="ai"){ aiLoadConfig(); }
-  else if(sec==="settings"){ fillSettings(); showSettingsPanel(localStorage.getItem("pgw_set_panel")||"network"); loadClientCidr(); loadClientSocks(); loadClientHttpProxy(); loadClientMtproto(); loadClashRemote(); loadDirectDomains(); loadComponents(); }
+  else if(sec==="settings"){
+    fillSettings();
+    showSettingsPanel(localStorage.getItem("pgw_set_panel")||"network");
+    loadClientCidr(); loadClientSocks(); loadClientHttpProxy(); loadClientMtproto();
+    loadClashRemote(); loadDirectDomains(); loadComponents(); loadFailover(); loadApiAllow();
+  }
 }
 document.querySelectorAll('[data-section]').forEach(el=>el.addEventListener('click',()=>{
   showSection(el.dataset.section);
 }));
 
-/* ---- mihomo 概览（/api/mihomo/overview）：dashboard 紧凑卡 + monitor 展开卡 ---- */
-function mihomoPills(d){
-  return `<span class="pill on">mihomo ${esc(d.version||"")}</span> `+
-    `<span class="pill">连接 ${d.connections||0}</span> `+
-    `<span class="pill">内存 ${fmtBytes(d.memory||0)}</span> `+
-    `<span class="pill">↑ ${fmtBytes(d.upload||0)} ↓ ${fmtBytes(d.download||0)}</span>`;
+/* ---- mihomo overview ---- */
+function mihomoGrid(d){
+  return `<div class="mh-grid">`+
+    `<div class="mh-cell"><div class="k">内核版本</div><div class="v">${esc(d.version||"-")}</div></div>`+
+    `<div class="mh-cell"><div class="k">活跃连接</div><div class="v">${d.connections||0}</div></div>`+
+    `<div class="mh-cell"><div class="k">内存占用</div><div class="v">${fmtBytes(d.memory||0)}</div></div>`+
+    `<div class="mh-cell"><div class="k">累计吞吐</div><div class="v">↑${fmtBytes(d.upload||0)} ↓${fmtBytes(d.download||0)}</div></div>`+
+    `</div>`;
 }
 async function loadMihomoOverview(){
   const card=$("mihomoCard"), box=$("mihomoOverview");
   if(!card && !box) return;
   const loading='<span class="muted small">加载中…</span>';
-  if(card) card.innerHTML=loading;
-  if(box) box.innerHTML=loading;
+  if(card && !card.dataset.loaded) card.innerHTML=loading;
+  if(box && !box.dataset.loaded) box.innerHTML=loading;
   try{
     const d=await api("/api/mihomo/overview");
-    if(card) card.innerHTML = mihomoPills(d);
-    if(box) box.innerHTML = mihomoPills(d) +
-      ((d.top_rules||[]).length
-        ? `<div class="small muted" style="margin-top:8px">Top 规则命中：`+
-          d.top_rules.map(r=>esc(r.rule)+" × "+r.count).join(" · ")+`</div>`
-        : `<div class="small muted" style="margin-top:8px">暂无规则命中记录</div>`);
+    if(card){ card.innerHTML = mihomoGrid(d); card.dataset.loaded="1"; }
+    if(box){
+      box.innerHTML = mihomoGrid(d) +
+        ((d.top_rules||[]).length
+          ? `<div class="small muted" style="margin-top:10px">Top 规则命中：`+
+            d.top_rules.map(r=>esc(r.rule)+" × "+r.count).join(" · ")+`</div>`
+          : `<div class="small muted" style="margin-top:10px">暂无规则命中记录</div>`);
+      box.dataset.loaded="1";
+    }
   }catch(e){
-    const off='<span class="muted small">mihomo 离线（smart 出口未启用）</span>';
+    const off='<span class="pill wait">mihomo 离线（smart 出口未启用）</span>';
     if(card) card.innerHTML=off;
-    if(box) box.innerHTML=off+`<div class="muted small" style="margin-top:6px">启用 smart 出口并重建配置后，此处显示实时统计。</div>`;
+    if(box) box.innerHTML=off+`<div class="muted small" style="margin-top:8px">启用 smart 出口并重建配置后，此处显示实时统计。</div>`;
   }
 }
 
-/* ---- metacubexd 面板：同源内嵌 iframe / 跨源新标签 ----
-   同源：iframe 懒加载 + query token 鉴权（文档响应种 Path=/ 的 pgw_mihomo 会话
-   cookie，子资源与 /api/mihomo/* 面板调用均走 cookie，secret 留空）。
-   跨源（控制台托管在 Pages/file://）：iframe 属第三方上下文，iOS Safari 会拦
-   第三方 cookie，故不渲染 iframe，改为顶层新标签打开——query token 认证后种
-   下的 cookie 是第一方，子资源与后续 API 调用均携带。 */
+/* ---- metacubexd panel ---- */
 function loadXdFrame(){
   const f=$("xdframe"), tab=$("xdtab"); if(!f || !tab) return;
   const panelUrl = BASE + f.dataset.src + "?token=" + encodeURIComponent(TOKEN);
@@ -885,7 +1354,7 @@ function loadXdFrame(){
   }
 }
 
-/* ---- 登录 / 登出（Bearer 令牌模型不变） ---- */
+/* ---- Auth ---- */
 async function connect() {
   BASE = $("url").value.trim().replace(/\/+$/,"");
   TOKEN = $("token").value.trim();
@@ -903,32 +1372,38 @@ async function connect() {
     $("conn").textContent = "连接失败：" + e.message + "（检查地址/端口/证书/令牌）";
   }
 }
-function clearCreds(){ localStorage.removeItem("pgw_url"); localStorage.removeItem("pgw_token"); sessionStorage.removeItem("pgw_token");
+function clearCreds(){
+  localStorage.removeItem("pgw_url"); localStorage.removeItem("pgw_token"); sessionStorage.removeItem("pgw_token");
   if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
-  const xf=$("xdframe"); if(xf) xf.removeAttribute("src");   // 下次登录用新令牌重新懒加载
+  const xf=$("xdframe"); if(xf) xf.removeAttribute("src");
   const xt=$("xdtab"); if(xt){ xt.hidden=true; xt.removeAttribute("href"); }
-  $("url").value=""; $("token").value=""; $("app").classList.add("hide"); $("login").classList.remove("hide"); $("conn").textContent="已清除"; }
+  $("url").value=""; $("token").value="";
+  $("app").classList.add("hide"); $("login").classList.remove("hide");
+  $("conn").textContent="已清除";
+}
+["url","token"].forEach(id=>{
+  const el=$(id); if(el) el.addEventListener("keydown", e=>{ if(e.key==="Enter") connect(); });
+});
 
-/* ================================================================================
-   Task 7：六个页面已接线。以下为控制台的核心 API 调用与数据加载函数。
-   ================================================================================ */
+/* ---- Core API / Logging / Toast ---- */
 function toast(msg, type){
   const c=$("toasts"); if(!c) return;
   const d=document.createElement("div"); d.className="toast "+(type||""); d.textContent=msg;
   c.appendChild(d);
   while(c.children.length>4) c.firstChild.remove();
-  setTimeout(()=>{ d.style.transition="opacity .3s"; d.style.opacity="0"; setTimeout(()=>d.remove(),300); }, type==="bad"?6000:3500);
+  setTimeout(()=>{ d.style.transition="opacity .25s ease"; d.style.opacity="0"; setTimeout(()=>d.remove(),260); }, type==="bad"?6000:3500);
 }
 function log(msg){
-  const o=$("out"); const t=new Date().toLocaleTimeString(); o.textContent="["+t+"] "+msg+"\n"+o.textContent;
+  const o=$("out"); const t=new Date().toLocaleTimeString();
+  if(o) o.textContent="["+t+"] "+msg+"\n"+o.textContent;
   const first=String(msg).split("\n")[0];
   const ty = first.startsWith("✅")?"ok" : first.startsWith("❌")?"bad" : first.startsWith("⏳")?"wait" : "";
   toast(first, ty);
 }
 let BUSY=0;
 function busy(on){ BUSY=Math.max(0,BUSY+(on?1:-1)); const b=$("busy"); if(b) b.classList.toggle("hide", BUSY<=0); }
-function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
 async function api(path, method, body) {
   const post = method && method !== "GET";
@@ -936,17 +1411,15 @@ async function api(path, method, body) {
   if (body !== undefined) { opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body); }
   let r;
   try { r = await fetch(BASE+path, opt); }
-  catch(e) { throw new Error(post ? "NETDROP" : e.message); }   // connection reset (e.g. router rebuild)
+  catch(e) { throw new Error(post ? "NETDROP" : e.message); }
   const txt = await r.text().catch(()=> "");
   if (!txt) { throw new Error(post ? "NETDROP" : ("HTTP "+r.status)); }
   let j; try { j = JSON.parse(txt); } catch(e) { throw new Error(post ? "NETDROP" : ("HTTP "+r.status)); }
-  if (!r.ok && j && j.error) throw new Error(j.error);
+  if (!r.ok && j && j.error) { const err=new Error(j.error); err.status=r.status; throw err; }
+  if (!r.ok) { const err=new Error("HTTP "+r.status); err.status=r.status; throw err; }
   return j;
 }
 
-// Mutating call: a dropped response (the router rebuild can briefly reset the
-// connection on this small box) is NOT treated as failure — we reload and show
-// the real state. Genuine validation errors return fast JSON and still surface.
 async function mutate(path, body, label, reload) {
   log("⏳ " + label + "…"); busy(true);
   try {
@@ -963,15 +1436,32 @@ async function mutate(path, body, label, reload) {
   } finally { busy(false); }
 }
 function refreshState(){ loadStatus(); loadRules(); }
-function refreshAll(){ loadStatus(); loadTraffic(); loadRules(); }
 
+/* ---- Dashboard Status & Quick Exit Switcher ---- */
 function gb(mb){ return ((mb||0)/1024).toFixed(1); }
-function fmtUptime(s){ s=s||0; const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
-  return (d?d+"天":"")+(h?h+"小时":"")+((d||h)?"":m+"分")||"0分"; }
+function fmtUptime(s){
+  s=s||0; const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return (d?d+"天":"")+(h?h+"小时":"")+((d||h)?"":m+"分")||"0分";
+}
+function meterClass(pct){ return pct>=85?"danger":(pct>=65?"warn":"ok"); }
 function tile(label,val,pct,sub){
-  return `<div class="tile"><div class="tlabel">${label}</div><div class="tval">${val}</div>`+
-    (pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,Math.round(pct)))}%"></i></div>`:``)+
+  const bar = pct!=null ? `<div class="bar"><i class="${meterClass(pct)}" style="width:${Math.max(0,Math.min(100,Math.round(pct)))}%"></i></div>` : "";
+  return `<div class="tile"><div class="tlabel"><span>${label}</span>${pct!=null?`<span class="tnum">${Math.round(pct)}%</span>`:""}</div>`+
+    `<div class="tval">${val}</div>${bar}`+
     (sub?`<div class="tsub">${sub}</div>`:``)+`</div>`;
+}
+function renderQuickExits(exits, cur){
+  const box=$("quickExits"); if(!box) return;
+  box.innerHTML="";
+  const all=["smart","local"].concat((exits||[]).map(e=>e.name));
+  all.forEach(name=>{
+    const b=document.createElement("button");
+    b.type="button";
+    b.className="qexit"+(cur===name?" on":"");
+    b.textContent=name==="smart"?"smart (分流)":(name==="local"?"local (直出)":name);
+    if(cur!==name) b.addEventListener("click",()=>setExit(name));
+    box.appendChild(b);
+  });
 }
 async function loadStatus() {
   try {
@@ -982,26 +1472,40 @@ async function loadStatus() {
     const cpu = r.cpu_percent||0;
     const load = (r.load||[]).map(x=>x.toFixed(2)).join(" ");
     $("tiles").innerHTML =
-      tile("当前出口", esc(s.current), null, "") +
+      tile("当前出口", esc(s.current), null, (s.client_cidr?"客户端网段 "+esc(s.client_cidr):"")) +
       tile("CPU", cpu+"%", cpu, (r.cpu_cores||1)+" 核 · 负载 "+(load||"-")) +
-      tile("内存", (r.used_mb||0)+" MB", memPct, "共 "+(r.total_mb||0)+" · swap "+(r.swap_used_mb||0)) +
-      tile("硬盘", gb(r.disk_used_mb)+" GB", diskPct, "共 "+gb(r.disk_total_mb)+" GB") +
-      tile("运行时间", fmtUptime(r.uptime_sec), null, "");
-    $("services").innerHTML = Object.entries(s.services||{}).map(([k,v])=>
-      `<span class="pill ${v?'on':'off'}">${esc(k)} ${v?'●':'○'}</span>`).join("");
-    $("connPill").className = "pill on"; $("connPill").textContent = "● 在线";
+      tile("内存", (r.used_mb||0)+" MB", memPct, "总计 "+(r.total_mb||0)+" MB · swap "+(r.swap_used_mb||0)+" MB") +
+      tile("硬盘", gb(r.disk_used_mb)+" GB", diskPct, "总计 "+gb(r.disk_total_mb)+" GB") +
+      tile("运行时间", fmtUptime(r.uptime_sec), null, "系统持续在线");
+    const svcs = Object.entries(s.services||{});
+    const upN = svcs.filter(([,v])=>v).length;
+    if($("svcSummary")) $("svcSummary").textContent = upN+"/"+svcs.length+" 运行中";
+    $("services").innerHTML = svcs.map(([k,v])=>
+      `<div class="svc-item" title="${esc(k)}"><span class="svc-dot ${v?'':'off'}"></span><span class="svc-name">${esc(k)}</span></div>`
+    ).join("");
+    $("connPill").className = "pill on"; $("connPill").textContent = "在线";
+    $("brandDot").classList.add("on");
+    renderQuickExits(s.exits, s.current);
     renderExits(s.exits, s.current);
     renderPolicy(s.policy, s.exits);
-  } catch(e){ $("connPill").className="pill off"; $("connPill").textContent="● 离线"; log("状态获取失败："+e.message); }
+  } catch(e){
+    $("connPill").className="pill off"; $("connPill").textContent="离线";
+    $("brandDot").classList.remove("on");
+    log("状态获取失败："+e.message);
+  }
 }
 
-const COLORS = ["#0072F5","#171717","#8F8F8F","#398E4A","#E5484D","#FF990A","#067A6E"];
+/* ===================== Gradient Area Charts ===================== */
+const COLORS = ["#0057FF","#0F9D68","#D97706","#8B5CF6","#0D9488","#E11D48","#64748B"];
+function hexRgba(hex, a){
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if(!m) return `rgba(0,87,255,${a})`;
+  return `rgba(${parseInt(m[1],16)},${parseInt(m[2],16)},${parseInt(m[3],16)},${a})`;
+}
 function fmtRate(mbps){ return mbps>=1 ? mbps.toFixed(1)+" Mbps" : (mbps*1000).toFixed(0)+" Kbps"; }
 function fmtBytes(b){ const u=["B","KB","MB","GB","TB"]; let i=0; while(b>=1024&&i<u.length-1){b/=1024;i++;}
   return b.toFixed(b<10&&i>0?1:0)+u[i]; }
 
-/* Shared chart time window; ranges above 24h are served by the server-side
-   daily rollup endpoints and need a refetch on range switch. */
 const CHART_RANGES = [
   {id:"30d", sec:2592000, label:"30d"},
   {id:"7d",  sec:604800,  label:"7d"},
@@ -1027,7 +1531,6 @@ function setChartRange(id){
   document.querySelectorAll("#chartRange button").forEach(b=>b.classList.toggle("on", b.dataset.range===id));
   const wantDaily = chartRangeSec() > 86400;
   const trafficDaily = !!(lastTraffic && (lastTraffic.interval_sec||0) >= 86400);
-  const latencyDaily = !!(lastLatency && (lastLatency.interval_sec||0) >= 86400);
   if(lastTraffic && wantDaily !== trafficDaily){ loadTraffic(); if(lastLatency) loadLatency(); return; }
   if(lastTraffic) drawChart(lastTraffic);
   if(lastLatency) drawLatency(lastLatency);
@@ -1058,9 +1561,7 @@ function sortedSeries(preferred, pts){
   return [...new Set(pts.flatMap(p=>Object.keys(p.v||{})))].sort();
 }
 function xTickLabels(winSec){
-  // return [{frac:0..1, label}]
   if(winSec>86400){
-    // daily rollup windows: 7d → tick per day, 30d → tick per 5 days
     const step = winSec<=604800 ? 86400 : 432000;
     const out=[];
     for(let s=0;s<=winSec;s+=step){
@@ -1098,58 +1599,110 @@ async function loadLatency(){ try{
 }catch(e){ log("延迟图获取失败："+e.message); } }
 window.addEventListener("resize", ()=>{ if(lastTraffic) drawChart(lastTraffic); if(lastLatency) drawLatency(lastLatency); });
 
-// generic multi-series line chart over a selectable time window
-function lineChart(cv, d, valOf, yfmt){
-  const dpr=window.devicePixelRatio||1, W=cv.clientWidth||600, H=cv.clientHeight||200;
+function lineChart(cv, d, valOf, yfmt, hiddenSet){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth||600, H=cv.clientHeight||210;
   cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const win=windowData(d, chartRangeSec());
-  const {now,tStart,winSec,series,points:pts}=win;
+  const {tStart,winSec,series,points:pts}=win;
   const lines={}, vals={}; let maxY=0;
   series.forEach(s=>{lines[s]=[];vals[s]=[];});
-  pts.forEach(p=>{ const v=p.v||{}; series.forEach(s=>{ const x=valOf(v[s]); if(x!=null&&!isNaN(x)){ lines[s].push([p.t,x]); vals[s].push(x); if(x>maxY)maxY=x; }});});
-  if(maxY<=0)maxY=1;
-  const pad={l:48,r:8,t:8,b:18}, x0=pad.l,x1=W-pad.r,y0=pad.t,y1=H-pad.b;
-  g.strokeStyle=cssVar("--line"); g.fillStyle=cssVar("--mut"); g.font="10px sans-serif"; g.lineWidth=1;
-  for(let i=0;i<=3;i++){ const y=y1-(y1-y0)*i/3; g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke(); g.fillText(yfmt(maxY*i/3),2,y+3); }
-  xTickLabels(winSec).forEach(tk=>{
-    const x=x0+(x1-x0)*tk.frac;
-    g.fillText(tk.label, x-(tk.label==="现在"?10:12), H-4);
+  pts.forEach(p=>{
+    const v=p.v||{};
+    series.forEach(s=>{
+      const x=valOf(v[s]);
+      if(x!=null&&!isNaN(x)){
+        lines[s].push([p.t,x]); vals[s].push(x);
+        if((!hiddenSet || !hiddenSet.has(s)) && x>maxY) maxY=x;
+      }
+    });
   });
-  const xOf=t=>x0+(x1-x0)*Math.max(0,Math.min(1,(t-tStart)/winSec)), yOf=v=>y1-(y1-y0)*Math.min(v,maxY)/maxY;
-  series.forEach((s,i)=>{ const pa=lines[s]; if(!pa.length)return; g.strokeStyle=COLORS[i%COLORS.length]; g.lineWidth=1.8; g.beginPath();
-    pa.forEach((pt,j)=>{const x=xOf(pt[0]),y=yOf(pt[1]); j?g.lineTo(x,y):g.moveTo(x,y);}); g.stroke(); });
-  cv._args={d,valOf,yfmt};
+  if(maxY<=0) maxY=1;
+  maxY *= 1.08;
+  const lineCol=cssVar("--line"), mutCol=cssVar("--muted");
+  g.font="500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+  let yLabelW=54;
+  for(let i=0;i<=4;i++){
+    yLabelW=Math.max(yLabelW, Math.ceil(g.measureText(yfmt(maxY*i/4)).width)+14);
+  }
+  const pad={l:yLabelW,r:10,t:10,b:22}, x0=pad.l,x1=W-pad.r,y0=pad.t,y1=H-pad.b;
+  g.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=y1-(y1-y0)*i/4;
+    g.save();
+    g.strokeStyle=lineCol;
+    if(i>0) g.setLineDash([3,4]);
+    g.beginPath(); g.moveTo(x0,y); g.lineTo(x1,y); g.stroke();
+    g.restore();
+    g.fillStyle=mutCol; g.textAlign="right";
+    g.fillText(yfmt(maxY*i/4), x0-8, y+3.5);
+  }
+  g.textAlign="center"; g.fillStyle=mutCol;
+  xTickLabels(winSec).forEach((tk,idx,arr)=>{
+    const x=x0+(x1-x0)*tk.frac;
+    g.textAlign = idx===0?"left":(idx===arr.length-1?"right":"center");
+    g.fillText(tk.label, x, H-5);
+  });
+  const xOf=t=>x0+(x1-x0)*Math.max(0,Math.min(1,(t-tStart)/winSec));
+  const yOf=v=>y1-(y1-y0)*Math.min(v,maxY)/maxY;
+
+  series.forEach((s,i)=>{
+    if(hiddenSet && hiddenSet.has(s)) return;
+    const pa=lines[s]; if(!pa.length) return;
+    const col=COLORS[i%COLORS.length];
+    if(pa.length>=2){
+      const grad=g.createLinearGradient(0,y0,0,y1);
+      grad.addColorStop(0, hexRgba(col, .18));
+      grad.addColorStop(1, hexRgba(col, 0));
+      g.fillStyle=grad;
+      g.beginPath();
+      g.moveTo(xOf(pa[0][0]), y1);
+      pa.forEach(pt=>g.lineTo(xOf(pt[0]), yOf(pt[1])));
+      g.lineTo(xOf(pa[pa.length-1][0]), y1);
+      g.closePath();
+      g.fill();
+    }
+    g.strokeStyle=col; g.lineWidth=2; g.lineJoin="round"; g.lineCap="round";
+    g.beginPath();
+    pa.forEach((pt,j)=>{ const x=xOf(pt[0]),y=yOf(pt[1]); j?g.lineTo(x,y):g.moveTo(x,y); });
+    g.stroke();
+  });
+  cv._args={d,valOf,yfmt,hiddenSet};
   cv._geo={x0,x1,y0,y1,tStart,winSec,series,lines,xOf,yOf};
   return {series, vals, pts, winSec, interval_sec:win.interval_sec};
 }
-// hover crosshair + tooltip showing each series' value at the cursor's time
+
 function attachHover(cv){
   if(cv._hov) return; cv._hov=true;
   let raf=0, ev=null;
   const tip=document.createElement("div"); tip.className="chart-tip hide"; document.body.appendChild(tip);
-  const base=()=>{ const a=cv._args; if(a) lineChart(cv,a.d,a.valOf,a.yfmt); };
+  const base=()=>{ const a=cv._args; if(a) lineChart(cv,a.d,a.valOf,a.yfmt,a.hiddenSet); };
   function render(){
     raf=0; const g=cv._geo, a=cv._args; if(!g||!a||!ev) return;
     const rect=cv.getBoundingClientRect(), px=ev.clientX-rect.left;
-    base();   // redraw chart to clear previous crosshair
+    base();
     if(px<g.x0-2 || px>g.x1+2){ tip.classList.add("hide"); return; }
     const ctx=cv.getContext("2d");
-    ctx.save(); ctx.strokeStyle=cssVar("--mut"); ctx.globalAlpha=.55; ctx.lineWidth=1;
+    ctx.save(); ctx.strokeStyle=cssVar("--muted"); ctx.globalAlpha=.65; ctx.setLineDash([3,3]); ctx.lineWidth=1;
     ctx.beginPath(); ctx.moveTo(px,g.y0); ctx.lineTo(px,g.y1); ctx.stroke(); ctx.restore();
     const span=g.winSec||86400;
     const t=g.tStart+(px-g.x0)/(g.x1-g.x0)*span, rows=[];
-    g.series.forEach((s,i)=>{ const pa=g.lines[s]; if(!pa||!pa.length) return;
+    const cardBg=cssVar("--card");
+    g.series.forEach((s,i)=>{
+      if(a.hiddenSet && a.hiddenSet.has(s)) return;
+      const pa=g.lines[s]; if(!pa||!pa.length) return;
       let best=null,bd=1e15; for(const p of pa){ const dd=Math.abs(p[0]-t); if(dd<bd){bd=dd;best=p;} }
       if(!best) return;
-      ctx.fillStyle=COLORS[i%COLORS.length]; ctx.beginPath(); ctx.arc(g.xOf(best[0]),g.yOf(best[1]),3,0,7); ctx.fill();
-      rows.push([s,best[1],COLORS[i%COLORS.length],best[0]]);
+      const col=COLORS[i%COLORS.length], cx=g.xOf(best[0]), cy=g.yOf(best[1]);
+      ctx.fillStyle=cardBg; ctx.beginPath(); ctx.arc(cx,cy,4.5,0,7); ctx.fill();
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(cx,cy,3,0,7); ctx.fill();
+      rows.push([s,best[1],col,best[0]]);
     });
     rows.sort((p,q)=>q[1]-p[1]);
     const tl = span>=172800
       ? new Date((rows.length?rows[0][3]:t)*1000).toLocaleDateString([], {month:"numeric",day:"numeric",timeZone:"UTC"})+" (UTC日)"
       : new Date(t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
     tip.innerHTML = `<div class="t">${tl}</div>` + (rows.length? rows.map(r=>
-      `<div><span class="d" style="background:${r[2]}"></span>${esc(r[0]==="server"?"本机":r[0])} <b>${esc(a.yfmt(r[1]))}</b></div>`).join("")
+      `<div class="tr"><span class="d" style="background:${r[2]}"></span><span class="nm">${esc(r[0]==="server"?"本机":r[0])}</span><b>${esc(a.yfmt(r[1]))}</b></div>`).join("")
       : `<div class="muted">无数据</div>`);
     tip.classList.remove("hide");
     let tx=ev.clientX+14, ty=ev.clientY+14;
@@ -1160,6 +1713,7 @@ function attachHover(cv){
   cv.addEventListener("mousemove", e=>{ ev=e; if(!raf) raf=requestAnimationFrame(render); });
   cv.addEventListener("mouseleave", ()=>{ tip.classList.add("hide"); base(); });
 }
+
 function chartSparseNote(iv, winSec, pts){
   if(iv>=86400) return pts.length?"按 UTC 日汇总：流量=每日总量，延迟=日均值（当日为进行中数据）":"历史数据积累中，明天起可见";
   if(pts.length>=2){
@@ -1168,38 +1722,57 @@ function chartSparseNote(iv, winSec, pts){
   }
   return "数据积累中（每 "+(iv/60)+" 分钟采样一次）…";
 }
+
 function drawChart(d){
   lastTraffic=d; const cv=$("chart"); if(!cv) return; const iv=d.interval_sec||300;
   initChartRange();
-  // 日汇总点是一天的总字节量：纵轴必须画成"每日总量"，不能套速率公式
-  // （bytes*8/86400 会把 7.7GB/天 显示成 717Kbps，看起来像链路只有几百 K）。
   const daily=iv>=86400;
   const {series,pts,winSec}=lineChart(cv, d,
     daily ? (x=>Array.isArray(x)?x[0]+x[1]:null)
           : (x=>Array.isArray(x)?(x[0]+x[1])*8/iv/1e6:null),
-    daily ? (b=>fmtBytes(b)+"/天") : fmtRate);
+    daily ? (b=>fmtBytes(b)+"/天") : fmtRate,
+    HIDDEN_TRAFFIC);
   const totals={}; series.forEach(s=>totals[s]=0);
   pts.forEach(p=>{const v=p.v||{}; series.forEach(s=>{ if(Array.isArray(v[s])) totals[s]+=v[s][0]+v[s][1]; });});
-  $("legend").innerHTML = series.map((s,i)=>`<span class="pill" style="border-color:${COLORS[i%COLORS.length]};color:${COLORS[i%COLORS.length]}">${s==="server"?"本机":esc(s)} ${fmtBytes(totals[s])}</span>`).join("")||`<span class="muted small">暂无数据</span>`;
+  const leg=$("legend");
+  leg.innerHTML = series.map((s,i)=>{
+    const col=COLORS[i%COLORS.length], dim=HIDDEN_TRAFFIC.has(s)?" dim":"";
+    return `<span class="pill legend-btn${dim}" data-series="${esc(s)}" title="点击显示/隐藏曲线">`+
+      `<span class="sw" style="background:${col}"></span>${s==="server"?"本机":esc(s)} ${fmtBytes(totals[s])}</span>`;
+  }).join("")||`<span class="muted small">暂无数据</span>`;
+  leg.querySelectorAll("[data-series]").forEach(el=>el.addEventListener("click",()=>{
+    const s=el.dataset.series;
+    if(HIDDEN_TRAFFIC.has(s)) HIDDEN_TRAFFIC.delete(s); else HIDDEN_TRAFFIC.add(s);
+    drawChart(lastTraffic);
+  }));
   $("traffic_note").textContent = chartSparseNote(iv, winSec, pts);
   attachHover(cv);
 }
+
 function drawLatency(d){
   lastLatency=d; const cv=$("latChart"); if(!cv) return;
   initChartRange();
-  const {series,vals,pts,winSec}=lineChart(cv, d, x=>(typeof x==="number"?x:null), n=>n.toFixed(0)+"ms");
+  const {series,vals,pts,winSec}=lineChart(cv, d, x=>(typeof x==="number"?x:null), n=>n.toFixed(0)+"ms", HIDDEN_LAT);
   const iv=d.interval_sec||300;
-  $("latLegend").innerHTML = series.map((s,i)=>{ const a=vals[s]; const last=a.length?(a[a.length-1].toFixed(0)+"ms"):"超时";
-    return `<span class="pill" style="border-color:${COLORS[i%COLORS.length]};color:${COLORS[i%COLORS.length]}">${esc(s)} ${last}</span>`;
+  const leg=$("latLegend");
+  leg.innerHTML = series.map((s,i)=>{
+    const col=COLORS[i%COLORS.length], dim=HIDDEN_LAT.has(s)?" dim":"";
+    const a=vals[s]; const last=a.length?(a[a.length-1].toFixed(0)+"ms"):"超时";
+    return `<span class="pill legend-btn${dim}" data-series="${esc(s)}" title="点击显示/隐藏曲线">`+
+      `<span class="sw" style="background:${col}"></span>${esc(s)} ${last}</span>`;
   }).join("")||`<span class="muted small">暂无数据</span>`;
+  leg.querySelectorAll("[data-series]").forEach(el=>el.addEventListener("click",()=>{
+    const s=el.dataset.series;
+    if(HIDDEN_LAT.has(s)) HIDDEN_LAT.delete(s); else HIDDEN_LAT.add(s);
+    drawLatency(lastLatency);
+  }));
   $("lat_note").textContent = chartSparseNote(iv, winSec, pts);
   attachHover(cv);
 }
 
-/* 出口/规则组行内按钮：名字可含中文与特殊字符（esc() 不转义单引号，
-   onclick="'${esc(n)}'" 拼接会被 ' 截断），故用 DOM + addEventListener。 */
+/* ===================== Exits & Policy ===================== */
 function mkBtn(label, fn, cls){
-  const b=document.createElement("button"); b.textContent=label;
+  const b=document.createElement("button"); b.type="button"; b.textContent=label;
   if(cls) b.className=cls;
   b.addEventListener("click", fn); return b;
 }
@@ -1213,17 +1786,17 @@ function renderExits(exits, cur) {
     d.append(n,m); return d;
   };
   const rLocal=row("local","本机直出");
-  rLocal.appendChild(cur==="local"?onUse():mkBtn("切换",()=>setExit("local")));
+  rLocal.appendChild(cur==="local"?onUse():mkBtn("切换",()=>setExit("local"),"sm"));
   box.appendChild(rLocal);
   const rSmart=row("smart","智能分流（按规则）");
-  rSmart.appendChild(cur==="smart"?onUse():mkBtn("切换",()=>setExit("smart")));
+  rSmart.appendChild(cur==="smart"?onUse():mkBtn("切换",()=>setExit("smart"),"sm"));
   box.appendChild(rSmart);
   (exits||[]).forEach(e=>{
-    const r=row(e.name,(e.type||"")+" "+(e.server||""));
-    if(LAT[e.name]) r.insertAdjacentHTML("beforeend", latPill(e.name));   // latPill 只输出数字/固定串
-    r.appendChild(e.active?onUse():mkBtn("切换",()=>setExit(e.name)));
-    r.appendChild(mkBtn("改",()=>editExit(e.name)));
-    r.appendChild(mkBtn("删",()=>delExit(e.name),"danger"));
+    const r=row(e.name,((e.type||"")+" "+(e.server||"")).trim());
+    if(LAT[e.name]) r.insertAdjacentHTML("beforeend", latPill(e.name));
+    r.appendChild(e.active?onUse():mkBtn("切换",()=>setExit(e.name),"sm"));
+    r.appendChild(mkBtn("修改",()=>editExit(e.name),"sm"));
+    r.appendChild(mkBtn("删除",()=>delExit(e.name),"sm danger"));
     box.appendChild(r);
   });
 }
@@ -1240,28 +1813,30 @@ async function loadExitLatency(){
     LAT = r.latency || {};
     const parts = Object.entries(LAT).map(([n,l])=> n+" "+(l.ms==null?"超时":(Math.round(l.ms)+"ms")));
     toast("延迟：" + (parts.join(" · ") || "无可测出口"), "ok");
-    loadStatus();   // re-render exits with latency badges
+    loadStatus();
   }catch(e){ log("❌ 测延迟："+e.message); }
   finally{ busy(false); }
 }
 function renderPolicy(policy, exits) {
   const box = $("policy"); if(!box) return;
-  const targets = ["direct","block"].concat((exits||[]).map(e=>e.name));   // valid policy targets
+  const targets = ["direct","block"].concat((exits||[]).map(e=>e.name));
   if($("g_tgt")) $("g_tgt").innerHTML = targets.map(t=>`<option>${esc(t)}</option>`).join("");
   if($("pd_target")) $("pd_target").innerHTML = (exits||[]).map(e=>e.name).concat(["direct","block"]).map(t=>`<option>${esc(t)}</option>`).join("");
   const ents = Object.entries(policy||{});
   box.innerHTML="";
-  if (!ents.length) { box.innerHTML = `<div class="muted small">（暂无规则组，下面新建一个，或在“分流规则”里添加规则后自动出现）</div>`; return; }
+  if (!ents.length) { box.innerHTML = `<div class="muted small">暂无规则组；可在下方新建或在规则中引用后自动出现。</div>`; return; }
   ents.forEach(([cat,tgt])=>{
     const d=document.createElement("div"); d.className="exit";
     const n=document.createElement("span"); n.className="name grow"; n.textContent=cat;
     const sel=document.createElement("select"); sel.id="pol_"+cat;
-    targets.forEach(t=>{ const o=document.createElement("option"); o.value=t; o.textContent=t;
-      if(t===tgt) o.selected=true; sel.appendChild(o); });
+    targets.forEach(t=>{
+      const o=document.createElement("option"); o.value=t; o.textContent=t;
+      if(t===tgt) o.selected=true; sel.appendChild(o);
+    });
     d.append(n, sel,
-      mkBtn("设置",()=>setPolicy(cat)),
-      mkBtn("改名",()=>renameGroup(cat)),
-      mkBtn("删",()=>delGroup(cat),"danger"));
+      mkBtn("应用",()=>setPolicy(cat),"sm primary"),
+      mkBtn("改名",()=>renameGroup(cat),"sm"),
+      mkBtn("删除",()=>delGroup(cat),"sm danger"));
     box.appendChild(d);
   });
 }
@@ -1271,18 +1846,20 @@ async function createGroup(){
   const ok=await mutate("/api/policy",{category:name,target:tgt},"新建规则组 "+name+" → "+tgt, refreshState);
   if(ok) $("g_name").value="";
 }
-function renameGroup(cat){
-  const n=(prompt("把规则组「"+cat+"」改名为：", cat)||"").trim();
+async function renameGroup(cat){
+  const n=((await uiPrompt("重命名规则组", "输入「"+cat+"」的新名称：", {defaultValue:cat}))||"").trim();
   if(!n||n===cat) return;
   mutate("/api/policy/rename",{old:cat,new:n},"改名 "+cat+" → "+n, refreshState);
 }
-function delGroup(cat){
-  if(!confirm("删除规则组「"+cat+"」？引用它的规则会回退为直连，可稍后改它们的目标。"))return;
+async function delGroup(cat){
+  if(!(await uiConfirm("删除规则组", "删除规则组「"+cat+"」？引用它的规则将回退为直连。", {danger:true,okText:"删除"}))) return;
   mutate("/api/policy/del",{category:cat},"删除规则组 "+cat, refreshState);
 }
-
 function setExit(name){ mutate("/api/exits/set",{name},"切换出口 "+name, loadStatus); }
-function delExit(name){ if(confirm("删除出口 "+name+" ?")) mutate("/api/exits/del",{name},"删除出口 "+name, loadStatus); }
+async function delExit(name){
+  if(!(await uiConfirm("删除出口", "确认删除出口「"+name+"」？此操作不可撤销。", {danger:true,okText:"删除"}))) return;
+  mutate("/api/exits/del",{name},"删除出口 "+name, loadStatus);
+}
 async function addExit(){
   const config=$("ex_cfg").value;
   if(!config.trim()){ log("请填写配置"); return; }
@@ -1292,7 +1869,7 @@ async function addExit(){
     return;
   }
   const name=$("ex_name").value.trim();
-  if(!name){ log("请填写名字"); return; }
+  if(!name){ log("请填写出口名字"); return; }
   const ok=await mutate("/api/exits/add",{name,config},"添加出口 "+name, loadStatus);
   if(ok){ $("ex_name").value=""; $("ex_cfg").value=""; }
 }
@@ -1301,7 +1878,7 @@ function editExit(name){
   showSection("exits");
   $("ex_name").value=name; $("ex_name").readOnly=true;
   $("ex_cfg").value="";
-  $("ex_cfg").placeholder="粘贴出口「"+name+"」的新配置（完整 socks5:// / ss:// / WireGuard），将覆盖原配置";
+  $("ex_cfg").placeholder="粘贴出口「"+name+"」的新配置（完整 socks5:// / ss:// / vless:// / masque:// / WireGuard），将覆盖原配置";
   $("ex_title").textContent="修改出口 "+name;
   $("ex_btn").textContent="保存修改";
   $("ex_cancel").classList.remove("hide");
@@ -1311,9 +1888,9 @@ function editExit(name){
 function cancelEditExit(){
   EDIT_EXIT=null;
   $("ex_name").readOnly=false; $("ex_name").value=""; $("ex_cfg").value="";
-  $("ex_cfg").placeholder="socks5://用户:密码@host:端口\n或 socks5h://…  /  ss://…  /  整段 WireGuard [Interface]/[Peer]\n密码含 @ : / # 等特殊字符直接一行原样粘贴即可";
+  $("ex_cfg").placeholder="socks5://用户:密码@host:端口\n或 socks5h://…  /  ss://…  /  vless://…  /  hysteria2://…  /  masque://…  /  整段 WireGuard [Interface]/[Peer]\n密码含 @ : / # 等特殊字符直接一行原样粘贴即可";
   $("ex_title").textContent="添加出口";
-  $("ex_btn").textContent="添加";
+  $("ex_btn").textContent="添加出口";
   $("ex_cancel").classList.add("hide");
 }
 async function checkExits(){
@@ -1322,7 +1899,7 @@ async function checkExits(){
   try{
     const r=await api("/api/exits/check","POST",{});
     const items=r.exits||[];
-    const bad=items.filter(x=>x.state==="DOWN").length;   // UP/udp/n/a 都不算故障；udp = UDP 传输不做 TCP 探测
+    const bad=items.filter(x=>x.state==="DOWN").length;
     $("checkResult").innerHTML = items.length ? items.map(x=>{
       const cls = (x.state==="UP"||x.state==="udp")?"on":(x.state==="DOWN"?"off":"");
       return `<div class="exit"><span class="name grow">${esc(x.name)}</span>`+
@@ -1338,17 +1915,21 @@ async function checkExits(){
 }
 function setPolicy(cat){ const tgt=$("pol_"+cat).value; mutate("/api/policy",{category:cat,target:tgt}, cat+" → "+tgt, loadStatus); }
 
-async function loadRules(){ try{ const r=await api("/api/rules"); RULES=r.entries||[]; $("rules").value=r.rules||"";
-  $("rules_meta").textContent="共 "+(r.count||0)+" 条";
-  const tgts=[...new Set(RULES.map(e=>e.target).filter(Boolean).concat(["direct","block"]))].sort();
-  $("tgtlist").innerHTML=tgts.map(t=>`<option value="${esc(t)}">`).join("");
-  renderRuleList();
-}catch(e){ log("❌ "+e.message);} }
+/* ===================== Rules ===================== */
+async function loadRules(){
+  try{
+    const r=await api("/api/rules"); RULES=r.entries||[]; $("rules").value=r.rules||"";
+    $("rules_meta").textContent="共 "+(r.count||0)+" 条";
+    const tgts=[...new Set(RULES.map(e=>e.target).filter(Boolean).concat(["direct","block"]))].sort();
+    $("tgtlist").innerHTML=tgts.map(t=>`<option value="${esc(t)}">`).join("");
+    renderRuleList();
+  }catch(e){ log("❌ "+e.message); }
+}
 function renderRuleList(){
   const q=($("r_filter").value||"").trim().toLowerCase();
   const rows=RULES.filter(e=>!q||e.raw.toLowerCase().includes(q));
-  $("r_count").textContent=q?(rows.length+"/"+RULES.length):(RULES.length+" 条");
-  $("rulelist").innerHTML = rows.length? rows.map(e=>
+  $("r_count").textContent=q?(rows.length+" / "+RULES.length):(RULES.length+" 条");
+  $("rulelist").innerHTML = rows.length ? rows.map(e=>
     `<div class="rrow"><span class="idx">#${e.i}</span><span class="mono">${esc(e.raw)}</span>`+
     `<button onclick="editRule(${e.i})">改</button>`+
     `<button class="danger" onclick="delRule(${e.i})">删</button></div>`).join("")
@@ -1385,14 +1966,22 @@ async function addRule(){
   const ok=await mutate("/api/rules/add",{rule},"添加规则 "+rule, loadRules);
   if(ok) $("r_val").value="";
 }
-function delRule(i){ if(confirm("删除规则 #"+i+" ?")) mutate("/api/rules/del",{index:i},"删除规则 #"+i, loadRules); }
-function saveRules(){ const rules=$("rules").value; if(!rules.trim()){log("规则为空");return;}
-  if(confirm("保存并应用整份分流规则？")) mutate("/api/rules",{rules},"保存整份规则", refreshState); }
+async function delRule(i){
+  if(!(await uiConfirm("删除规则", "确认删除规则 #"+i+"？", {danger:true,okText:"删除"}))) return;
+  mutate("/api/rules/del",{index:i},"删除规则 #"+i, loadRules);
+}
+async function saveRules(){
+  const rules=$("rules").value; if(!rules.trim()){ log("规则为空"); return; }
+  if(!(await uiConfirm("保存整份规则", "保存并立即重建应用分流规则？", {okText:"保存并应用"}))) return;
+  mutate("/api/rules",{rules},"保存整份规则", refreshState);
+}
 function updateRules(){ mutate("/api/update-rules",{},"更新 GFWList/ChinaList", loadStatus); }
+
+/* ===================== Component Versions ===================== */
 function compText(x){
   if(!x) return "-";
-  let s = "当前 "+(x.current||"未知")+(x.pinned?`（pin ${x.pinned}）`:"")+" → 最新 "+(x.latest||"检查失败");
-  if(x.latest && x.current && x.latest!==x.current) s += " ⬆️可升级";
+  let s = (x.current||"未知")+(x.pinned?` (pin ${x.pinned})`:"")+" → "+(x.latest||"检查失败");
+  if(x.latest && x.current && x.latest!==x.current) s += " · 可升级";
   return s;
 }
 async function loadComponents(manual){
@@ -1404,57 +1993,69 @@ async function loadComponents(manual){
     if(manual) log("✅ 组件版本检查完成");
   }catch(e){ if(manual) log("❌ 组件版本检查失败："+e.message); }
 }
-function updateComponent(component, manual){
+async function updateComponent(component, manual){
   const label = component==="mihomo" ? "mihomo 引擎" : "metacubexd 面板";
   const body = {component};
   if(manual){
-    const v = prompt(`输入 ${label} 目标版本（如 1.270.5）：`);
+    const v = await uiPrompt("指定组件版本", `输入 ${label} 目标版本号（如 1.270.5）：`, {placeholder:"x.y.z", mono:true});
     if(!v) return;
     const ver = v.trim().replace(/^v/,"");
     if(!/^\d+\.\d+\.\d+$/.test(ver)){ log("❌ 版本号格式无效（应为 x.y.z）"); return; }
     body.version = ver;
   }
-  if(component==="mihomo" && !confirm("升级 mihomo 引擎会重启运行中的出口实例，代理流量短暂中断。继续？")) return;
+  if(component==="mihomo" && !(await uiConfirm("升级 mihomo 引擎", "升级会重启运行中的出口实例，代理流量将短暂中断数秒。继续？", {okText:"继续升级"}))) return;
   mutate("/api/component/update", body, "升级 "+label, ()=>loadComponents());
 }
 
-/* ---- live dashboard (auto-refresh) ---- */
+/* ===================== Live Dashboard ===================== */
 let autoTimer=null, liveTimer=null;
 function stopAuto(){
   if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
 }
 function fmtBps(bytes){ const b=(bytes||0)*8; return b>=1e6?(b/1e6).toFixed(1)+" Mbps":b>=1e3?(b/1e3).toFixed(0)+" Kbps":b.toFixed(0)+" bps"; }
-async function loadLive(){ if(document.hidden) return; try{ const d=await api("/api/live");
-  $("live").innerHTML = `<span>↓ <b>${fmtBps(d.server.rx)}</b></span><span>↑ <b>${fmtBps(d.server.tx)}</b></span>`+
-    `<span>🔗 连接 <b>${d.conns}</b></span>`+
-    Object.entries(d.exits||{}).filter(([k,v])=>v.rx+v.tx>0).map(([k,v])=>`<span class="muted small">${esc(k)} ↓${fmtBps(v.rx)} ↑${fmtBps(v.tx)}</span>`).join("");
-}catch(e){} }
+async function loadLive(){
+  if(document.hidden) return;
+  try{
+    const d=await api("/api/live");
+    const activeExits = Object.entries(d.exits||{}).filter(([,v])=>v.rx+v.tx>0);
+    $("live").innerHTML =
+      `<div class="live-stat"><span class="k">实时下行</span><span class="v down">↓ ${fmtBps(d.server.rx)}</span></div>`+
+      `<div class="live-stat"><span class="k">实时上行</span><span class="v up">↑ ${fmtBps(d.server.tx)}</span></div>`+
+      `<div class="live-stat"><span class="k">活跃连接</span><span class="v">${d.conns}</span></div>`+
+      (activeExits.length ? `<div class="live-sub">`+activeExits.map(([k,v])=>
+        `<span class="pill">${esc(k)} ↓${fmtBps(v.rx)} ↑${fmtBps(v.tx)}</span>`).join("")+`</div>` : "");
+  }catch(e){}
+}
 function startAuto(){
   const cb=$("autoref"); if(!cb) return;
-  cb.checked = (localStorage.getItem("pgw_auto")||"1")==="1";   // 默认开启
+  cb.checked = (localStorage.getItem("pgw_auto")||"1")==="1";
   toggleAuto();
 }
 function toggleAuto(){
   const on=$("autoref").checked; localStorage.setItem("pgw_auto", on?"1":"0");
-  if(liveTimer){clearInterval(liveTimer);liveTimer=null;} if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
-  if(on){ loadLive(); liveTimer=setInterval(loadLive,2000);
-    autoTimer=setInterval(()=>{ if(document.hidden) return; loadStatus(); loadTraffic(); loadLatency(); loadMihomoOverview(); },20000); }
+  if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
+  if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
+  if(on){
+    loadLive(); liveTimer=setInterval(loadLive,2000);
+    autoTimer=setInterval(()=>{ if(document.hidden) return; loadStatus(); loadTraffic(); loadLatency(); loadMihomoOverview(); },20000);
+  }
 }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && $("autoref")?.checked && BASE){ loadLive(); } });
 
-/* ---- route tester + one-click proxy a domain ---- */
+/* ---- route tester + one-click proxy ---- */
 async function routeTest(){
   const dm=$("rt_domain").value.trim(); if(!dm){ log("请输入域名"); return; }
   $("rt_result").innerHTML=`<span class="muted">测试中…</span>`;
-  try{ const r=await api("/api/route/test","POST",{domain:dm}); const x=r.result||{};
+  try{
+    const r=await api("/api/route/test","POST",{domain:dm}); const x=r.result||{};
     if(x.error){ $("rt_result").textContent=x.error; return; }
     $("rt_result").innerHTML =
-      `劫持进网关：<b>${x.hijacked?"是 ✅":"否（真实解析 / 不经网关）"}</b>`+
-      (x.direct_bypass?` <span class="muted">（DNS 直连名单）</span>`:"")+`<br>`+
-      `命中规则：<span class="mono">${esc(x.matched)}</span><br>`+
-      `最终走：<b>${esc(x.target)}</b>（分类 ${esc(x.category)}）<br>`+
-      `<span class="muted">${esc(x.note)}</span>`;
+      `<div>劫持进网关：<b>${x.hijacked?"是":"否（真实解析 / 不经网关）"}</b>`+
+      (x.direct_bypass?` <span class="pill wait">DNS 直连名单</span>`:"")+`</div>`+
+      `<div>命中规则：<span class="mono">${esc(x.matched)}</span></div>`+
+      `<div>最终走：<b>${esc(x.target)}</b>（分类 ${esc(x.category)}）</div>`+
+      `<div class="muted">${esc(x.note)}</div>`;
   }catch(e){ $("rt_result").textContent="测试失败："+e.message; }
 }
 async function proxyDomain(){
@@ -1464,7 +2065,7 @@ async function proxyDomain(){
   if(ok) $("pd_domain").value="";
 }
 
-/* ---- operations: doctor / report / runtime snapshots ---- */
+/* ===================== Ops: Doctor / Report / Snapshots / Failover ===================== */
 function opsOut(text){
   const box=$("ops_result"); if(!box) return;
   box.className="ops-plain small";
@@ -1489,10 +2090,7 @@ function renderDoctorRows(items){
   }).join("");
 }
 function renderDoctor(d, rawFallback){
-  if(!d || typeof d!=="object"){
-    opsOut(rawFallback||"doctor 无可用结果");
-    return;
-  }
+  if(!d || typeof d!=="object"){ opsOut(rawFallback||"doctor 无可用结果"); return; }
   const failN=Number(d.fail||0), warnN=Number(d.warn||0), passN=Number(d.pass||0);
   const checks=Array.isArray(d.checks)?d.checks:[];
   const fails=checks.filter(c=>c && c.level==="fail");
@@ -1511,15 +2109,15 @@ function renderDoctor(d, rawFallback){
     +(d.deployed?` · 版本 <span class="mono">${esc(d.deployed)}</span>`:"")
     +`</div>`;
   if(fails.length){
-    body+=`<div style="margin-top:10px"><div class="small muted" style="margin-bottom:6px">失败项</div>`
+    body+=`<div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">失败项</div>`
       +`<div class="doc-list">${renderDoctorRows(fails)}</div></div>`;
   }
   if(warns.length){
-    body+=`<div style="margin-top:10px"><div class="small muted" style="margin-bottom:6px">警告项</div>`
+    body+=`<div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">警告项</div>`
       +`<div class="doc-list">${renderDoctorRows(warns)}</div></div>`;
   }
   if(passes.length){
-    body+=`<div class="doc-pass"><details><summary>通过项（${passes.length}）</summary>`
+    body+=`<div class="doc-pass"><details><summary>展开全部通过项（${passes.length}）</summary>`
       +`<div class="doc-list" style="margin-top:8px">${renderDoctorRows(passes)}</div></details></div>`;
   }
   if(!checks.length){
@@ -1554,46 +2152,145 @@ async function loadSnapshots(){
   log("⏳ 读取运行时快照…"); busy(true);
   try{
     const r=await api("/api/snapshots");
-    const rows=(r.snapshots||[]).map(s=>{
-      const mark=s.latest?" *":"";
-      return (s.id||"?")+"  "+(s.git||"-")+"  "+(s.label||"-")+mark;
-    });
-    opsOut((rows.length?rows.join("\n"):(r.output||"（没有快照）")));
+    const snaps=r.snapshots||[];
+    if(!snaps.length){ opsOut(r.output||"（暂无运行时快照）"); }
+    else {
+      const box=$("ops_result");
+      box.className="small"; box.innerHTML="";
+      snaps.forEach(s=>{
+        const row=document.createElement("div"); row.className="snap-row";
+        const info=document.createElement("div"); info.className="grow";
+        info.innerHTML=`<div class="mono">${esc(s.id||"?")}${s.latest?' <span class="pill on">最新</span>':""}</div>`+
+          `<div class="small muted">git ${esc(s.git||"-")} · ${esc(s.label||"-")}</div>`;
+        row.append(info,
+          mkBtn("恢复",()=>restoreSnapshot(s.id),"sm"),
+          mkBtn("删除",()=>deleteSnapshot(s.id),"sm danger"));
+        box.appendChild(row);
+      });
+    }
     log((r.ok?"✅ ":"❌ ")+"运行时快照列表已刷新");
   }catch(e){ log("❌ 快照列表："+e.message); }
   finally{ busy(false); }
 }
 async function createSnapshot(){
-  const label=(prompt("快照标签：","manual-webui")||"manual-webui").trim()||"manual-webui";
+  const raw=await uiPrompt("创建运行时快照", "输入快照备注标签（便于回滚识别）：", {defaultValue:"manual-webui", mono:true});
+  if(raw===null) return;
+  const label=raw.trim()||"manual-webui";
   await mutate("/api/snapshots",{action:"create",label},"创建运行时快照 "+label, loadSnapshots);
 }
-async function restoreSnapshot(){
-  const id=(prompt("恢复哪个快照？输入 latest 或快照 ID：","latest")||"").trim();
-  if(!id) return;
-  if(!confirm("确认恢复运行时快照「"+id+"」？当前配置会被覆盖。")) return;
+async function restoreSnapshot(presetId){
+  const raw = presetId ? presetId : await uiPrompt("恢复运行时快照", "输入要恢复的快照 ID（或 latest）：", {defaultValue:"latest", mono:true});
+  const id=(raw||"").trim(); if(!id) return;
+  if(!(await uiConfirm("确认恢复快照", "将用运行时快照「"+id+"」覆盖当前服务器配置并重载服务，确认继续？", {danger:true,okText:"确认恢复"}))) return;
   await mutate("/api/snapshots",{action:"restore",id},"恢复运行时快照 "+id, refreshState);
   loadSnapshots();
 }
-async function deleteSnapshot(){
-  const id=(prompt("删除哪个快照？输入快照 ID（或 latest）：","")||"").trim();
-  if(!id) return;
-  if(!confirm("确认删除运行时快照「"+id+"」？此操作不可恢复。")) return;
+async function deleteSnapshot(presetId){
+  const raw = presetId ? presetId : await uiPrompt("删除运行时快照", "输入要删除的快照 ID：", {placeholder:"例如 20261208T031210Z-pre-update_", mono:true});
+  const id=(raw||"").trim(); if(!id) return;
+  if(!(await uiConfirm("删除运行时快照", "确认永久删除快照「"+id+"」？此操作不可恢复。", {danger:true,okText:"删除"}))) return;
   await mutate("/api/snapshots",{action:"delete",id},"删除运行时快照 "+id, loadSnapshots);
 }
 
-/* ---- config backup / restore ---- */
+/* ---- Failover watchdog (/api/failover) ---- */
+async function loadFailover(){
+  const box=$("fo_state"), badge=$("fo_badge"), ord=$("fo_order");
+  if(!box) return;
+  try{
+    const r=await api("/api/failover");
+    if(badge){
+      badge.className="pill "+(r.enabled?(r.timer_active?"on":"wait"):"");
+      badge.textContent=r.enabled?(r.timer_active?"运行中":"已开启·未运行"):"已关闭";
+    }
+    box.textContent=(r.status_text||"").trim() || (r.enabled?"已开启":"已关闭");
+    if(ord && document.activeElement!==ord) ord.value=r.order||"";
+  }catch(e){
+    if(badge){ badge.className="pill"; badge.textContent=e.status===404?"需升级服务端":"异常"; }
+    box.textContent=e.status===404?"服务端暂未开放 /api/failover，请运行 sudo 5gpn update 升级到最新版。":("加载失败："+e.message);
+  }
+}
+async function failoverAction(action){
+  const body={action};
+  if(action==="order"){
+    const order=($("fo_order")&&$("fo_order").value||"").trim();
+    if(!order){ log("请填写候选出口顺序（逗号分隔）"); return; }
+    body.order=order;
+  }
+  if(action==="off" && !(await uiConfirm("关闭出口自愈", "关闭后不再自动探测切换故障出口，确认关闭？", {danger:true,okText:"关闭"}))) return;
+  await mutate("/api/failover", body, "Failover "+action, loadFailover);
+}
+
+/* ---- API source allowlist (/api/api-allow) ---- */
+async function loadApiAllow(){
+  const list=$("allow_list"), ipEl=$("allow_my_ip");
+  if(!list) return;
+  try{
+    const r=await api("/api/api-allow");
+    if(ipEl) ipEl.textContent=r.your_ip?("当前来访 IP: "+r.your_ip):"";
+    const entries=r.entries||[];
+    if(!entries.length){
+      list.innerHTML=`<div class="muted small">当前白名单为空（不限制来源，仅凭 Bearer Token 鉴权）。</div>`;
+      return;
+    }
+    list.innerHTML="";
+    entries.forEach(c=>{
+      const row=document.createElement("div"); row.className="snap-row";
+      const sp=document.createElement("span"); sp.className="mono grow"; sp.textContent=c;
+      row.append(sp, mkBtn("移除",()=>delApiAllow(c),"sm danger"));
+      list.appendChild(row);
+    });
+  }catch(e){
+    list.innerHTML=`<div class="muted small">${e.status===404?"服务端暂未开放 /api/api-allow，请运行 sudo 5gpn update 升级到最新版。":("加载失败："+esc(e.message))}</div>`;
+  }
+}
+async function addApiAllow(){
+  const cidr=($("allow_cidr_in")&&$("allow_cidr_in").value||"").trim();
+  if(!cidr){ log("请输入 CIDR（如 203.0.113.10/32）"); return; }
+  const ok=await uiConfirm("添加到 API 白名单", "添加 "+cidr+" 后将立即在 HTTP 层生效。请务必确认白名单包含你当前的管理来源 IP，否则会被 403 拦截。", {okText:"确认添加"});
+  if(!ok) return;
+  const done=await mutate("/api/api-allow",{action:"add",cidr},"添加 API 白名单 "+cidr, loadApiAllow);
+  if(done && $("allow_cidr_in")) $("allow_cidr_in").value="";
+}
+async function delApiAllow(cidr){
+  if(!(await uiConfirm("移除 API 白名单", "从白名单移除 "+cidr+"？（全部移除后将恢复不限制来源）", {danger:true,okText:"移除"}))) return;
+  await mutate("/api/api-allow",{action:"del",cidr},"移除 API 白名单 "+cidr, loadApiAllow);
+}
+
+/* ---- Rotate API Token (/api/rotate-token) ---- */
+async function rotateApiToken(){
+  const ok=await uiConfirm("轮换 API 令牌", "轮换后旧令牌立即失效，5gpn-api 会自动重启并在本浏览器同步保存新令牌。其他设备或脚本需更新为新令牌，确认继续？", {danger:true,okText:"确认轮换"});
+  if(!ok) return;
+  busy(true);
+  try{
+    const r=await api("/api/rotate-token","POST",{});
+    if(r.ok && r.token){
+      TOKEN=r.token;
+      localStorage.setItem("pgw_token", TOKEN);
+      fillSettings();
+      renderCredBox($("rotate_result"), "新 API 令牌已生效（已同步保存至本机浏览器）", r.token, r.token);
+      log("✅ API 令牌已轮换，服务重启中…");
+    } else {
+      log("❌ 轮换令牌失败");
+    }
+  }catch(e){
+    log("❌ 轮换令牌："+(e.status===404?"需先运行 sudo 5gpn update 升级服务端":e.message));
+  }finally{ busy(false); }
+}
+
+/* ---- Config backup / restore ---- */
 async function backupConfig(){
   log("⏳ 生成备份…"); busy(true);
-  try{ const r=await api("/api/backup");
+  try{
+    const r=await api("/api/backup");
     const bin=Uint8Array.from(atob(r.data), c=>c.charCodeAt(0));
     const url=URL.createObjectURL(new Blob([bin],{type:"application/gzip"}));
     const a=document.createElement("a"); a.href=url; a.download=r.filename||"5gpn-backup.tar.gz"; a.click();
     setTimeout(()=>URL.revokeObjectURL(url),2000); log("✅ 备份已下载");
   }catch(e){ log("❌ 备份："+e.message); } finally{ busy(false); }
 }
-function restoreConfig(input){
+async function restoreConfig(input){
   const f=input.files[0]; if(!f) return;
-  if(!confirm("用该备份覆盖当前配置并重建路由？")){ input.value=""; return; }
+  if(!(await uiConfirm("恢复轻量配置包", "用 "+f.name+" 覆盖当前配置并重建路由？", {danger:true,okText:"确认恢复"}))){ input.value=""; return; }
   const rd=new FileReader();
   rd.onload=async()=>{
     let bin=""; const u=new Uint8Array(rd.result);
@@ -1604,11 +2301,11 @@ function restoreConfig(input){
   rd.readAsArrayBuffer(f);
 }
 
-/* ---- settings: 连接信息展示 / 复制 / 令牌显隐 ---- */
+/* ---- Settings: Connection & Credentials ---- */
 let TOK_VIS=false;
 function fillSettings(){
   if($("set_url")) $("set_url").textContent = BASE||"-";
-  if($("set_tok")) $("set_tok").textContent = TOK_VIS ? (TOKEN||"-") : (TOKEN ? TOKEN.slice(0,3)+"…（"+TOKEN.length+" 字符）" : "-");
+  if($("set_tok")) $("set_tok").textContent = TOK_VIS ? (TOKEN||"-") : (TOKEN ? TOKEN.slice(0,4)+"…（"+TOKEN.length+" 字符）" : "-");
   const cl=$("consoleLink");
   if(cl){
     let same=false; try{ same=new URL(BASE).origin===location.origin; }catch(e){}
@@ -1621,18 +2318,34 @@ function revealTok(){ TOK_VIS=!TOK_VIS; const b=$("tokBtn"); if(b) b.textContent
 function copyText(t){
   if(!t) return;
   if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(()=>toast("已复制","ok"),()=>toast("复制失败","bad"));
+    navigator.clipboard.writeText(t).then(()=>toast("已复制到剪贴板","ok"),()=>toast("复制失败","bad"));
   } else { toast("当前环境不支持剪贴板 API","bad"); }
 }
+function renderCredBox(el, title, bodyText, copyVal){
+  if(!el) return;
+  el.innerHTML="";
+  if(!bodyText) return;
+  const hd=document.createElement("div"); hd.className="cred-head";
+  const sp=document.createElement("span"); sp.textContent=title;
+  hd.append(sp, mkBtn("复制凭据",()=>copyText(copyVal||bodyText),"sm"));
+  const pre=document.createElement("div"); pre.className="mono small"; pre.textContent=bodyText;
+  el.append(hd, pre);
+}
+function setBadge(id, enabled, running){
+  const el=$(id); if(!el) return;
+  if(!enabled){ el.className="pill"; el.textContent="已关闭"; }
+  else if(running){ el.className="pill on"; el.textContent="运行中"; }
+  else { el.className="pill wait"; el.textContent="未运行"; }
+}
 
-/* ---- client CIDR (private-client source network) ---- */
+/* ---- Client CIDR ---- */
 async function loadClientCidr(){
   const inp=$("cidr_val"), hint=$("cidr_hint");
   if(!inp) return;
   try{
     const r=await api("/api/client-cidr");
     inp.value=r.cidr||"";
-    if(hint) hint.textContent = r.cidr ? ("当前："+r.cidr) : "";
+    if(hint) hint.textContent = r.cidr ? ("当前生效："+r.cidr) : "";
   }catch(e){
     if(hint) hint.textContent="加载失败："+e.message;
   }
@@ -1646,24 +2359,21 @@ async function detectClientCidr(){
   await mutate("/api/client-cidr",{detect:true},"探测并应用客户端网段", loadClientCidr);
 }
 
-/* ---- private client SOCKS5 ---- */
+/* ---- Private SOCKS5 ---- */
 async function loadClientSocks(){
   const box=$("socks_state"), cred=$("socks_creds");
   if(!box) return;
   try{
     const r=await api("/api/client-socks");
-    const st = r.enabled ? (r.running ? "已开启 · 运行中" : "已开启 · 未运行") : "已关闭";
-    box.textContent = st+"\n"+
-      (r.host||"?")+":"+(r.port||"38443")+
-      "  user="+(r.user||"?")+
-      "  allow="+(r.allow_cidr||"?");
-    if(cred && !cred.dataset.keep) cred.textContent="";
+    setBadge("socks_badge", r.enabled, r.running);
+    box.textContent = "地址  "+(r.host||"?")+":"+(r.port||"38443")+"\n用户  "+(r.user||"?")+"\n允许  "+(r.allow_cidr||"?");
+    if(cred && !cred.dataset.keep) cred.innerHTML="";
   }catch(e){ box.textContent="加载失败："+e.message; }
 }
 async function socksAction(action){
   const cred=$("socks_creds");
-  if(action==="disable" && !confirm("关闭私网 SOCKS5？")) return;
-  if(action==="reset-creds" && !confirm("轮换用户名/密码？旧密码立即失效。")) return;
+  if(action==="disable" && !(await uiConfirm("关闭私网 SOCKS5", "确认关闭私网 SOCKS5 代理？", {danger:true,okText:"关闭"}))) return;
+  if(action==="reset-creds" && !(await uiConfirm("重置 SOCKS5 密码", "轮换后旧密码立即失效，确认继续？", {danger:true,okText:"重置"}))) return;
   busy(true);
   try{
     const r=await api("/api/client-socks","POST",{action});
@@ -1671,36 +2381,30 @@ async function socksAction(action){
     if(cred){
       if(r.ok && (r.password||"").length>3){
         cred.dataset.keep="1";
-        cred.textContent = "请立即保存（仅显示一次）：\n"+
-          "host "+(r.host||"")+"\nport "+(r.port||"")+"\nuser "+(r.user||"")+"\npass "+r.password;
-      } else if(action==="disable"){
-        delete cred.dataset.keep;
-        cred.textContent="";
-      }
+        const txt="host "+(r.host||"")+"\nport "+(r.port||"")+"\nuser "+(r.user||"")+"\npass "+r.password;
+        renderCredBox(cred, "请立即保存（仅显示一次）", txt, txt);
+      } else if(action==="disable"){ delete cred.dataset.keep; cred.innerHTML=""; }
     }
     await loadClientSocks();
   }catch(e){ log("❌ SOCKS5："+e.message); }
   finally{ busy(false); }
 }
 
-/* ---- private client HTTP/HTTPS proxy ---- */
+/* ---- Private HTTP/HTTPS Proxy ---- */
 async function loadClientHttpProxy(){
   const box=$("http_proxy_state"), cred=$("http_proxy_creds");
   if(!box) return;
   try{
     const r=await api("/api/client-http-proxy");
-    const st = r.enabled ? (r.running ? "已开启 · 运行中" : "已开启 · 未运行") : "已关闭";
-    box.textContent = st+"\n"+
-      (r.host||"?")+":"+(r.port||"38444")+
-      "  user="+(r.user||"?")+
-      "  allow="+(r.allow_cidr||"?");
-    if(cred && !cred.dataset.keep) cred.textContent="";
+    setBadge("http_proxy_badge", r.enabled, r.running);
+    box.textContent = "地址  "+(r.host||"?")+":"+(r.port||"38444")+"\n用户  "+(r.user||"?")+"\n允许  "+(r.allow_cidr||"?");
+    if(cred && !cred.dataset.keep) cred.innerHTML="";
   }catch(e){ box.textContent="加载失败："+e.message; }
 }
 async function httpProxyAction(action){
   const cred=$("http_proxy_creds");
-  if(action==="disable" && !confirm("关闭私网 HTTP/HTTPS 代理？")) return;
-  if(action==="reset-creds" && !confirm("轮换用户名/密码？旧密码立即失效。")) return;
+  if(action==="disable" && !(await uiConfirm("关闭私网 HTTP/HTTPS 代理", "确认关闭私网 HTTP/HTTPS 正向代理？", {danger:true,okText:"关闭"}))) return;
+  if(action==="reset-creds" && !(await uiConfirm("重置 HTTP 代理密码", "轮换后旧密码立即失效，确认继续？", {danger:true,okText:"重置"}))) return;
   busy(true);
   try{
     const r=await api("/api/client-http-proxy","POST",{action});
@@ -1708,47 +2412,38 @@ async function httpProxyAction(action){
     if(cred){
       if(r.ok && (r.password||"").length>3){
         cred.dataset.keep="1";
-        cred.textContent = "请立即保存（仅显示一次）：\n"+
-          "host "+(r.host||"")+"\nport "+(r.port||"")+"\nuser "+(r.user||"")+"\npass "+r.password;
-      } else if(action==="disable"){
-        delete cred.dataset.keep;
-        cred.textContent="";
-      }
+        const txt="host "+(r.host||"")+"\nport "+(r.port||"")+"\nuser "+(r.user||"")+"\npass "+r.password;
+        renderCredBox(cred, "请立即保存（仅显示一次）", txt, txt);
+      } else if(action==="disable"){ delete cred.dataset.keep; cred.innerHTML=""; }
     }
     await loadClientHttpProxy();
   }catch(e){ log("❌ HTTP proxy："+e.message); }
   finally{ busy(false); }
 }
 
-/* ---- private client MTProto (classic, TCP 5753) ---- */
+/* ---- Private MTProto (TCP 5753) ---- */
 async function loadClientMtproto(){
   const box=$("mtproto_state"), cred=$("mtproto_creds");
   if(!box) return;
   try{
     const r=await api("/api/client-mtproto");
-    let st="已关闭";
-    if(r.enabled){
-      if(r.running) st="已开启 · 运行中";
-      else {
-        const parts=[];
-        if(r.core_running===false || r.mtg_running===false) parts.push("core未运行");
-        if(r.front_running===false) parts.push("front未运行");
-        st="已开启 · "+(parts.join(" · ")||"未运行");
-        if(r.secret_ok===false) st+=" · 密钥无效(需32-hex)";
-      }
+    setBadge("mtproto_badge", r.enabled, r.running);
+    let extra="";
+    if(r.enabled && !r.running){
+      const parts=[];
+      if(r.core_running===false || r.mtg_running===false) parts.push("core未运行");
+      if(r.front_running===false) parts.push("front未运行");
+      if(r.secret_ok===false) parts.push("密钥无效(需32-hex)");
+      if(parts.length) extra="\n异常  "+parts.join(" · ");
     }
-    box.textContent = st+"\n"+
-      (r.host||"?")+":"+(r.port||"5753")+
-      "  secret="+(r.secret||"(未设置)")+
-      "  allow="+(r.allow_cidr||"?")+
-      (r.note && (r.secret_ok===false || !r.running) ? "\n"+r.note : "");
-    if(cred && !cred.dataset.keep) cred.textContent="";
+    box.textContent = "地址  "+(r.host||"?")+":"+(r.port||"5753")+"\n密钥  "+(r.secret||"(未设置)")+"\n允许  "+(r.allow_cidr||"?")+extra;
+    if(cred && !cred.dataset.keep) cred.innerHTML="";
   }catch(e){ box.textContent="加载失败："+e.message; }
 }
 async function mtprotoAction(action){
   const cred=$("mtproto_creds");
-  if(action==="disable" && !confirm("关闭私网 MTProto？")) return;
-  if(action==="generate-secret" && !confirm("生成新密钥？旧密钥立即失效。")) return;
+  if(action==="disable" && !(await uiConfirm("关闭私网 MTProto", "确认关闭私网 MTProto 代理？", {danger:true,okText:"关闭"}))) return;
+  if(action==="generate-secret" && !(await uiConfirm("生成新密钥", "生成新 32-hex 密钥后旧密钥立即失效，确认继续？", {danger:true,okText:"生成"}))) return;
   const body={action};
   if(action==="set-secret"){
     const secret=($("mtproto_secret")&&$("mtproto_secret").value||"").trim();
@@ -1762,39 +2457,34 @@ async function mtprotoAction(action){
     if(cred){
       if(r.ok && (r.secret||"").length>3){
         cred.dataset.keep="1";
-        cred.textContent = "请立即保存（仅显示一次）：\n"+
-          "host "+(r.host||"")+"\nport "+(r.port||"5753")+"\nsecret "+r.secret+
-          (r.link?"\n"+r.link:"");
-      } else if(action==="disable"){
-        delete cred.dataset.keep;
-        cred.textContent="";
-      }
+        const txt="host "+(r.host||"")+"\nport "+(r.port||"5753")+"\nsecret "+r.secret+(r.link?"\n"+r.link:"");
+        renderCredBox(cred, "请立即保存（仅显示一次）", txt, r.link||r.secret);
+      } else if(action==="disable"){ delete cred.dataset.keep; cred.innerHTML=""; }
     }
     await loadClientMtproto();
   }catch(e){ log("❌ MTProto："+e.message); }
   finally{ busy(false); }
 }
 
-/* ---- remote Clash API HTTPS for third-party panels ---- */
+/* ---- Remote Clash API HTTPS ---- */
 async function loadClashRemote(){
   const box=$("clash_remote_state"), cred=$("clash_remote_creds"), extra=$("clash_remote_extra");
   if(!box) return;
   try{
     const r=await api("/api/clash-remote");
-    const st = r.enabled ? (r.running ? "已开启 · 运行中" : "已开启 · 未运行") : "已关闭";
-    box.textContent = st+"\n"+
-      "url="+(r.url||((r.host||"?")+":"+(r.port||"9443")))+
-      "\nsecret="+(r.secret||"(未设置)")+
-      "\nallow="+(r.allow_cidr||"?")+
-      "\nextra="+(r.extra_cidr||"(无)");
+    setBadge("clash_remote_badge", r.enabled, r.running);
+    box.textContent = "URL   "+(r.url||((r.host||"?")+":"+(r.port||"9443")))+
+      "\n密钥  "+(r.secret||"(未设置)")+
+      "\n允许  "+(r.allow_cidr||"?")+
+      "\n额外  "+(r.extra_cidr||"(无)");
     if(extra && document.activeElement!==extra) extra.value=r.extra_cidr||"";
-    if(cred && !cred.dataset.keep) cred.textContent="";
+    if(cred && !cred.dataset.keep) cred.innerHTML="";
   }catch(e){ box.textContent="加载失败："+e.message; }
 }
 async function clashRemoteAction(action){
   const cred=$("clash_remote_creds");
-  if(action==="disable" && !confirm("关闭远程 Clash 面板 API？")) return;
-  if(action==="reset-secret" && !confirm("轮换远程密钥？旧密钥立即失效。")) return;
+  if(action==="disable" && !(await uiConfirm("关闭远程 Clash API", "确认关闭远程 Clash 面板 API？", {danger:true,okText:"关闭"}))) return;
+  if(action==="reset-secret" && !(await uiConfirm("重置远程密钥", "轮换后旧远程密钥立即失效，确认继续？", {danger:true,okText:"重置"}))) return;
   busy(true);
   try{
     const r=await api("/api/clash-remote","POST",{action});
@@ -1802,13 +2492,9 @@ async function clashRemoteAction(action){
     if(cred){
       if(r.ok && (r.secret||"").length>3){
         cred.dataset.keep="1";
-        cred.textContent = "请立即保存（仅显示一次）：\n"+
-          "URL "+(r.url||"")+"\nsecret "+r.secret+
-          "\n第三方面板：填 URL，secret 填此密钥，路径留空";
-      } else if(action==="disable"){
-        delete cred.dataset.keep;
-        cred.textContent="";
-      }
+        const txt="URL "+(r.url||"")+"\nsecret "+r.secret+"\n第三方面板：填 URL，secret 填此密钥，路径留空";
+        renderCredBox(cred, "请立即保存（仅显示一次）", txt, r.secret);
+      } else if(action==="disable"){ delete cred.dataset.keep; cred.innerHTML=""; }
     }
     await loadClashRemote();
   }catch(e){ log("❌ clash-remote："+e.message); }
@@ -1825,10 +2511,9 @@ async function clashRemoteSetExtra(){
   finally{ busy(false); }
 }
 
-/* ---- DNS direct-domains (private-client hijack bypass) ---- */
+/* ---- DNS Direct Domains ---- */
 function setDirectDomainSummary(n, emptyHint){
-  const sum=$("dd_summary");
-  if(!sum) return;
+  const sum=$("dd_summary"); if(!sum) return;
   if(emptyHint){ sum.textContent=emptyHint; return; }
   sum.textContent = "已有 "+n+" 条 · 点击展开名单";
 }
@@ -1841,14 +2526,13 @@ async function loadDirectDomains(){
     if(ta) ta.value=r.text||domains.join("\n")+(domains.length?"\n":"");
     if(!domains.length){
       setDirectDomainSummary(0, "名单为空 · 点击展开说明");
-      box.innerHTML=`<div class="muted small">（名单为空）私网客户端的 SSH 主机名会被解析到网关。</div>`;
+      box.innerHTML=`<div class="muted small">名单为空；私网客户端的 SSH 主机名会被解析到网关。</div>`;
       return;
     }
     setDirectDomainSummary(domains.length);
     box.innerHTML = domains.map(d=>
-      `<div class="row small" style="gap:8px;align-items:center">`+
-      `<span class="mono grow">${esc(d)}</span>`+
-      `<button data-dd="${esc(d)}" class="danger dd-del">删除</button></div>`
+      `<div class="snap-row"><span class="mono grow">${esc(d)}</span>`+
+      `<button data-dd="${esc(d)}" class="sm danger dd-del">删除</button></div>`
     ).join("");
     box.querySelectorAll(".dd-del").forEach(btn=>{
       btn.addEventListener("click",()=>delDirectDomain(btn.getAttribute("data-dd")));
@@ -1864,21 +2548,22 @@ async function addDirectDomain(){
   const ok=await mutate("/api/direct-domains/add",{domain:dm},"添加 DNS 直连 "+dm, loadDirectDomains);
   if(ok && $("dd_add")) $("dd_add").value="";
 }
-function delDirectDomain(dm){
-  if(!dm||!confirm("从 DNS 直连名单删除 "+dm+" ?")) return;
+async function delDirectDomain(dm){
+  if(!dm||!(await uiConfirm("删除直连域名", "从 DNS 直连名单移除 "+dm+"？", {danger:true,okText:"删除"}))) return;
   mutate("/api/direct-domains/del",{domain:dm},"删除 DNS 直连 "+dm, loadDirectDomains);
 }
 async function saveDirectDomains(){
   const text=($("dd_text")&&$("dd_text").value)||"";
-  if(!confirm("用文本框内容整份替换 DNS 直连名单？")) return;
+  if(!(await uiConfirm("保存直连名单", "用文本框内容整份替换 DNS 直连名单？", {okText:"保存"}))) return;
   await mutate("/api/direct-domains",{text},"保存 DNS 直连名单", loadDirectDomains);
 }
 
-/* ---- AI assistant ---- */
+/* ---- AI Assistant ---- */
 async function aiLoadConfig(){
-  try{ const c=await api("/api/ai/config");
+  try{
+    const c=await api("/api/ai/config");
     $("ai_base").value=c.base_url||""; $("ai_model").value=c.model||"";
-    $("ai_cfg_state").textContent = c.configured ? "已配置 ✅（Key 已保存在服务器）" : "未配置";
+    $("ai_cfg_state").textContent = c.configured ? "已配置（Key 已保存在服务器）" : "未配置";
     if(!c.configured && $("aiCfgBox")) $("aiCfgBox").open=true;
   }catch(e){}
 }
@@ -1886,33 +2571,34 @@ async function aiSaveConfig(){
   const base=$("ai_base").value.trim(), key=$("ai_key").value, model=$("ai_model").value.trim();
   if(!base){ log("请填写 API Base URL"); return; }
   busy(true);
-  try{ const r=await api("/api/ai/config","POST",{base_url:base,key,model});
+  try{
+    const r=await api("/api/ai/config","POST",{base_url:base,key,model});
     log((r.ok?"✅ ":"❌ ")+"AI 配置已保存"); $("ai_key").value=""; aiLoadConfig();
   }catch(e){ log("❌ 保存 AI 配置："+e.message); } finally{ busy(false); }
 }
 async function aiPlan(){
   const repo=$("ai_repo").value.trim(), intent=$("ai_intent").value.trim();
   if(!intent){ log("请填写意图"); return; }
-  $("ai_plan").innerHTML=`<div class="muted small" style="margin-top:8px">AI 生成中（读取仓库 + 推理，可能要十几秒）…</div>`;
+  $("ai_plan").innerHTML=`<div class="muted small" style="margin-top:10px">AI 生成中（读取仓库 + 推理，可能需要十几秒）…</div>`;
   busy(true);
   try{
     const r=await api("/api/ai/plan","POST",{repo,intent});
     const p=r.plan;
     if(!p || (!(p.rules||[]).length && !Object.keys(p.policy||{}).length)){
       AIPLAN=null;
-      $("ai_plan").innerHTML=`<div class="small muted" style="margin-top:8px">未能解析出可用方案。AI 原始返回：</div><div class="mono small">${esc(r.raw||"(空)")}</div>`;
+      $("ai_plan").innerHTML=`<div class="small muted" style="margin-top:10px">未能解析出可用方案。AI 原始返回：</div><div class="kv-box mono">${esc(r.raw||"(空)")}</div>`;
       return;
     }
     AIPLAN=p;
     const rules=p.rules||[], pol=p.policy||{};
     $("ai_plan").innerHTML =
-      `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">`+
-      (p.explanation?`<div class="small">${esc(p.explanation)}</div>`:"")+
-      `<div class="small muted" style="margin-top:8px">将新增规则（${rules.length}）</div>`+
-      `<div class="mono small">${rules.map(esc).join("\n")||"(无)"}</div>`+
-      `<div class="small muted" style="margin-top:8px">分类 → 出口</div>`+
-      `<div class="mono small">${Object.entries(pol).map(([k,v])=>esc(k+" → "+v)).join("\n")||"(无)"}</div>`+
-      `<div class="row" style="margin-top:12px"><button class="primary" onclick="aiApply()">✅ 确认应用</button><button onclick="aiCancel()">取消</button></div>`+
+      `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">`+
+      (p.explanation?`<div class="small" style="margin-bottom:10px">${esc(p.explanation)}</div>`:"")+
+      `<div class="small muted" style="margin-bottom:4px">将新增规则（${rules.length}）</div>`+
+      `<div class="kv-box mono">${rules.map(esc).join("\n")||"(无)"}</div>`+
+      `<div class="small muted" style="margin-bottom:4px">分类 → 出口</div>`+
+      `<div class="kv-box mono">${Object.entries(pol).map(([k,v])=>esc(k+" → "+v)).join("\n")||"(无)"}</div>`+
+      `<div class="row"><button class="primary" onclick="aiApply()">确认应用方案</button><button onclick="aiCancel()">取消</button></div>`+
       `</div>`;
   }catch(e){ AIPLAN=null; $("ai_plan").innerHTML=""; log("❌ 生成方案："+e.message); }
   finally{ busy(false); }
@@ -1920,19 +2606,20 @@ async function aiPlan(){
 function aiCancel(){ AIPLAN=null; $("ai_plan").innerHTML=""; }
 async function aiApply(){
   if(!AIPLAN) return;
-  if(!confirm("确认应用该 AI 方案？将修改分流规则与分类映射。")) return;
+  if(!(await uiConfirm("应用 AI 分流方案", "确认应用该方案？将修改分流规则与分类映射并重建路由。", {okText:"应用"}))) return;
   const ok=await mutate("/api/ai/apply",{rules:AIPLAN.rules||[],policy:AIPLAN.policy||{}},"应用 AI 方案", refreshState);
   if(ok){ AIPLAN=null; $("ai_plan").innerHTML=""; }
 }
 
-// restore saved URL and persisted token. Migrate legacy sessionStorage tokens.
-(function(){ const u=localStorage.getItem("pgw_url");
+/* ---- Boot: Restore persisted credentials ---- */
+(function(){
+  const u=localStorage.getItem("pgw_url");
   let t=localStorage.getItem("pgw_token");
   const sess=sessionStorage.getItem("pgw_token");
   if(!t && sess){ t=sess; localStorage.setItem("pgw_token", t); }
   sessionStorage.removeItem("pgw_token");
-  if(u) $("url").value=u; if(t) $("token").value=t; if(u&&t) connect(); })();
-
+  if(u) $("url").value=u; if(t) $("token").value=t; if(u&&t) connect();
+})();
 </script>
 </body>
 </html>

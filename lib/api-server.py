@@ -2239,6 +2239,29 @@ class Handler(BaseHTTPRequestHandler):
                 "note": "secret is masked; use enable/reset-secret to receive it once. "
                         "Third-party panels: URL + secret; leave API path empty.",
             })
+        if path == "/api/api-allow":
+            entries = []
+            for raw in read_file(ALLOW_FILE).splitlines():
+                line = raw.split("#", 1)[0].strip()
+                if line:
+                    entries.append(line)
+            return self._send(200, {
+                "ok": True, "entries": entries,
+                "your_ip": self.client_address[0],
+            })
+        if path == "/api/failover":
+            enabled = os.path.isfile(os.path.join(PGW_DIR, "failover.enabled"))
+            timer_active = run(["systemctl", "is-active", "5gpn-failover.timer"], timeout=5)[0] if enabled else False
+            order = ""
+            for line in read_file(os.path.join(PGW_DIR, "failover.env")).splitlines():
+                if line.startswith("FAILOVER_ORDER="):
+                    order = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    break
+            _, out = ctl("--failover", "status", timeout=15)
+            return self._send(200, {
+                "ok": True, "enabled": enabled, "timer_active": bool(timer_active),
+                "order": order, "status_text": out,
+            })
         return self._send(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
@@ -2692,6 +2715,80 @@ class Handler(BaseHTTPRequestHandler):
                 ok, o = rules_set(txt)
                 out.append(f"新增 {len(clean)} 条规则: {'ok' if ok else o}")
             return self._send(200, {"ok": True, "output": "\n".join(out)})
+
+        if path == "/api/api-allow":
+            action = str(b.get("action", "")).strip().lower()
+            cidr = str(b.get("cidr", "")).strip()
+            if action not in ("add", "del"):
+                return self._send(400, {"ok": False, "error": "action must be add|del"})
+            try:
+                ipaddress.ip_network(cidr, strict=False)
+            except ValueError:
+                return self._send(400, {"ok": False, "error": "无效 CIDR（示例：203.0.113.10/32 或 10.0.0.0/8）"})
+            ok, out = ctl("--api-allow", action, cidr, timeout=30)
+            entries = []
+            for raw in read_file(ALLOW_FILE).splitlines():
+                line = raw.split("#", 1)[0].strip()
+                if line:
+                    entries.append(line)
+            return self._send(200 if ok else 500, {
+                "ok": ok, "output": out, "entries": entries,
+                "your_ip": self.client_address[0],
+            })
+
+        if path == "/api/failover":
+            action = str(b.get("action", "")).strip().lower()
+            if action in ("on", "off"):
+                ok, out = ctl("--failover", action, timeout=60)
+                return self._send(200 if ok else 500, {"ok": ok, "output": out})
+            if action == "order":
+                raw = str(b.get("order", "")).strip()
+                items = [x.strip() for x in raw.split(",") if x.strip()]
+                if not items:
+                    return self._send(400, {"ok": False, "error": "候选顺序不能为空"})
+                for item in items:
+                    if item in ("local", "smart") or not EXIT_NAME_RE.match(item):
+                        return self._send(400, {"ok": False, "error": f"无效出口名: {item}"})
+                ok, out = ctl("--failover", "order", ",".join(items), timeout=60)
+                return self._send(200 if ok else 500, {"ok": ok, "output": out, "order": ",".join(items)})
+            return self._send(400, {"ok": False, "error": "action must be on|off|order"})
+
+        if path == "/api/rotate-token":
+            env_path = os.path.join(CONF_DIR, "api.env")
+            if not os.path.isfile(env_path):
+                return self._send(500, {"ok": False, "error": f"api.env not found: {env_path}"})
+            new_token = secrets.token_hex(24)
+            try:
+                lines = read_file(env_path).splitlines()
+                replaced = False
+                out_lines = []
+                for ln in lines:
+                    if ln.startswith("API_TOKEN="):
+                        out_lines.append(f"API_TOKEN={new_token}")
+                        replaced = True
+                    else:
+                        out_lines.append(ln)
+                if not replaced:
+                    out_lines.append(f"API_TOKEN={new_token}")
+                tmp_path = env_path + ".tmp"
+                fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write("\n".join(out_lines) + "\n")
+                os.chmod(tmp_path, 0o600)
+                os.replace(tmp_path, env_path)
+            except OSError as e:
+                return self._send(500, {"ok": False, "error": f"写入 api.env 失败: {e}"})
+            globals()["TOKEN"] = new_token
+            # Send the new token cleanly before restarting 5gpn-api.service.
+            threading.Timer(
+                0.6,
+                lambda: run(["systemctl", "restart", "5gpn-api.service"], timeout=20),
+            ).start()
+            return self._send(200, {
+                "ok": True,
+                "token": new_token,
+                "output": "API 令牌已轮换，服务将在 1 秒内重启生效。",
+            })
 
         return self._send(404, {"ok": False, "error": "not found"})
 
