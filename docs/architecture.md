@@ -17,7 +17,7 @@ iOS 描述文件）或明文 DNS 接入，DNS 答案决定"直连还是进网关
 | `sniproxy` | TCP `80` HTTP 透明代理 + `127.0.0.1:8443` TLS fail-open 后端 | root 启动，自降 `pxout` |
 | `wa-shim` | 原生 Go TCP `443` 零拷贝（`splice(2)`）网关：WhatsApp no-SNI 分流 + TLS ClientHello 直连 SNI 快路径，未命中 fail-open 到 sniproxy（无 Go 环境回退 `wa-shim.py`） | `pxout` |
 | `quic-proxy` | 原生 Go UDP `443` QUIC v1/v2 透明代理（分片无锁热路径、PQ CRYPTO 重组、IPv4 DNS 缓存、客户端 CIDR ACL） | `pxout` |
-| `5gpn-mihomo@<exit>` | 每个出口一个 mihomo 实例 + 独立 TUN 设备（默认 `mixed` 栈 + `gso` + `mtu 9000` + TLS/QUIC/HTTP sniffer） | root（需建 TUN） |
+| `5gpn-mihomo@<exit>` | 每个出口一个 mihomo 实例 + 独立 TUN 设备（默认 `gvisor` 栈兼容 `FIREWALL_MODE=preserve` 默认 drop `INPUT`，并启用 `gso` + `mtu 9000` + TLS/QUIC/HTTP sniffer；可通过 `MIHOMO_STACK=mixed` 可选切换） | root（需建 TUN） |
 | `5gpn-tgbot` | Telegram 控制面 | root（编排服务） |
 | `5gpn-api` | HTTP/1.1 Keep-Alive + Gzip 控制 API + 静态 webui（默认仅回环 `:8444`，证书热重载） | root（编排服务） |
 | `5gpn-failover.timer` | 出口自愈 watchdog（每 60s 一跳，**默认关闭**，I11） | root（编排服务） |

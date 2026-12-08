@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.1 (2026-12-08)
+
+### Fixed
+
+- **Mihomo TUN 默认栈回退为 `gvisor`（保留 `gso: true` + `mtu: 9000`）**：`v1.3.0` 将默认栈切换为 `mixed`（TCP 走 `system` 栈），在 Linux 上会绑定 TUN IP 的随机高端口并将 SYN 注入内核 `INPUT` 链；在默认 `FIREWALL_MODE=preserve`（I1）且主机 `INPUT` 为 `policy drop`（未放行 `iifname "pgw-*"`）的环境下会静默丢弃出站 TCP。现恢复 `gvisor` 为默认栈以保证防火墙无关的可靠出网，同时完整保留 `gso` + `mtu 9000` 性能提升；主机已放行 `pgw-*` 入站时仍可通过 `MIHOMO_STACK=mixed` 显式启用。
+- **修复 `doctor --deep` 出网与 DoH 探测假阳性/多 URL 拼接 Bug**：`curl -w '%{http_code}' ... || echo 000` 在超时时会输出 `000000`，绕过 `!= "000"` 检查误报 `[PASS]`；现改用正则 `^[1-5][0-9]{2}$` 严格校验 HTTP 状态码，并修复 `/etc/mosdns/.remote_dns` 含多个 DoH URL 时 `grep -m1 -o` 拼接多行导致探测失败的问题。
+
 ## v1.3.0 (2026-12-08)
 
 ### Added
