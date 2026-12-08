@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"net"
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -52,5 +53,70 @@ func TestExtractSNIDoesNotMutateInitialPacket(t *testing.T) {
 	}
 	if !bytes.Equal(packet, original) {
 		t.Fatalf("extractSNI mutated the packet")
+	}
+}
+
+func TestFragmentedClientHelloReassembly(t *testing.T) {
+	// Simulate a Post-Quantum ClientHello where SNI is placed after a large extension
+	// split across two CRYPTO frames (offset 0 and offset 600).
+	var hello bytes.Buffer
+	hello.Write([]byte{0x03, 0x03})
+	hello.Write(make([]byte, 32))
+	hello.WriteByte(0)
+	hello.Write([]byte{0x00, 0x02, 0x13, 0x01})
+	hello.Write([]byte{0x01, 0x00})
+
+	var exts bytes.Buffer
+	// Large fake PQ key_share extension (700 bytes) before SNI
+	exts.Write([]byte{0x00, 0x33, 0x02, 0xbc})
+	exts.Write(make([]byte, 700))
+	// SNI extension for video.example.com
+	sni := "video.example.com"
+	sniExtLen := 2 + 1 + 2 + len(sni)
+	exts.Write([]byte{0x00, 0x00, byte(sniExtLen >> 8), byte(sniExtLen)})
+	listLen := 1 + 2 + len(sni)
+	exts.Write([]byte{byte(listLen >> 8), byte(listLen), 0x00, byte(len(sni) >> 8), byte(len(sni))})
+	exts.WriteString(sni)
+
+	hello.Write([]byte{byte(exts.Len() >> 8), byte(exts.Len())})
+	hello.Write(exts.Bytes())
+
+	var hs bytes.Buffer
+	hsLen := hello.Len()
+	hs.WriteByte(0x01)
+	hs.Write([]byte{byte(hsLen >> 16), byte(hsLen >> 8), byte(hsLen)})
+	hs.Write(hello.Bytes())
+	full := hs.Bytes()
+
+	// Split at 600 bytes: first fragment alone lacks SNI.
+	if got, ok := extractSNIFromClientHello(full[:600]); ok {
+		t.Fatalf("expected truncated first fragment to fail, got %q", got)
+	}
+	reassembled := reassembleCrypto(map[uint64][]byte{
+		0:   full[:600],
+		600: full[600:],
+	})
+	got, ok := extractSNIFromClientHello(reassembled)
+	if !ok || got != sni {
+		t.Fatalf("reassembled SNI = (%q, %v), want (%q, true)", got, ok, sni)
+	}
+}
+
+func BenchmarkShardLookup(b *testing.B) {
+	ap := netip.MustParseAddrPort("172.22.1.5:54321")
+	m := &SessionManager{}
+	for i := range m.shards {
+		m.shards[i].sessions = make(map[netip.AddrPort]*Session, 16)
+	}
+	sess := &Session{clientAddr: ap}
+	m.shards[shardIndex(ap)].sessions[ap] = sess
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		s := m.getSession(ap)
+		if s == nil {
+			b.Fatal("miss")
+		}
+		s.lastSeen.Store(1700000000)
 	}
 }

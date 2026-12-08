@@ -55,8 +55,11 @@ spoof_line=$(grep -n 'exec: black_hole __SERVER_IP__' "${root}/lib/mosdns.yaml.t
 
 [[ "$(grep -c 'type: fallback' "${root}/lib/mosdns.yaml.template")" -ge 2 ]] \
     || fail "remote and local DNS paths must have fallback plugins"
-[[ "$(grep -c 'always_standby: true' "${root}/lib/mosdns.yaml.template")" -ge 2 ]] \
-    || fail "fallback paths must keep the secondary upstream warm"
+[[ "$(grep -c 'always_standby: false' "${root}/lib/mosdns.yaml.template")" -ge 2 ]] \
+    || fail "fallback paths must trigger lazily on threshold instead of shotgunning all tiers"
+has "$template" 'qtype 65 64' "private proxied domains must suppress HTTPS/SVCB RRs to prevent ECH/stall"
+has "$template" 'lazy_cache_ttl: 86400' "mosdns cache must use 24h stale-while-revalidate"
+has "$template" 'dump_file:' "mosdns cache must persist across restarts"
 has "$template" 'primary: remote_primary' "remote fallback primary is missing"
 has "$template" 'secondary: remote_secondary' "remote fallback secondary is missing"
 has "$template" 'primary: local_udp_tcp_fallback' "China DNS two-tier fallback is missing"

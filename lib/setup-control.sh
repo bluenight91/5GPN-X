@@ -18,6 +18,7 @@ install_client_socks_binary() {
             go build -ldflags="-s -w" -o "${CLIENT_SOCKS_BIN}" client-socks.go
         )
     fi
+    chmod 0755 "${CLIENT_SOCKS_BIN}"
     cat > /etc/systemd/system/5gpn-client-socks.service <<EOF
 [Unit]
 Description=5GPN-X private client SOCKS5 (CIDR ACL + user/pass)
@@ -25,9 +26,11 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=15
 EnvironmentFile=-${CLIENT_SOCKS_ENV}
-ExecStart=${CLIENT_SOCKS_BIN} -l 0.0.0.0:\${SOCKS_PORT} -u \${SOCKS_USER} -P \${SOCKS_PASS} -a \${SOCKS_ALLOW_CIDR} -q
+ExecStart=${CLIENT_SOCKS_BIN} -l 0.0.0.0:\${SOCKS_PORT} -a \${SOCKS_ALLOW_CIDR} -q
 Restart=on-failure
 RestartSec=3
 User=${EXIT_USER}
@@ -177,7 +180,7 @@ Type=notify
 NotifyAccess=main
 TimeoutStartSec=15
 EnvironmentFile=-${CLIENT_HTTP_PROXY_ENV}
-ExecStart=${CLIENT_HTTP_PROXY_BIN} -l 0.0.0.0:\${HTTP_PROXY_PORT} -u \${HTTP_PROXY_USER} -P \${HTTP_PROXY_PASS} -a \${HTTP_PROXY_ALLOW_CIDR} -q
+ExecStart=${CLIENT_HTTP_PROXY_BIN} -l 0.0.0.0:\${HTTP_PROXY_PORT} -a \${HTTP_PROXY_ALLOW_CIDR} -q
 Restart=on-failure
 RestartSec=3
 User=${EXIT_USER}
@@ -443,7 +446,9 @@ Wants=network-online.target
 Requires=5gpn-mtproxy.service
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=15
 EnvironmentFile=-${CLIENT_MTPROTO_ENV}
 ExecStart=${CLIENT_MTPROTO_BIN} -l 0.0.0.0:\${MTPROTO_PORT} -b \${MTPROTO_BACKEND} -a \${MTPROTO_ALLOW_CIDR} -q
 Restart=on-failure
@@ -680,9 +685,11 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=15
 EnvironmentFile=-${CLASH_REMOTE_ENV}
-ExecStart=${CLASH_REMOTE_BIN} -l 0.0.0.0:\${CLASH_REMOTE_PORT} -b \${CLASH_REMOTE_BACKEND} -s \${CLASH_REMOTE_SECRET} -f \${CLASH_REMOTE_CLASH_SECRET_FILE} -a \${CLASH_REMOTE_ALLOW_CIDR} -cert \${CLASH_REMOTE_TLS_CERT} -key \${CLASH_REMOTE_TLS_KEY} -q
+ExecStart=${CLASH_REMOTE_BIN} -l 0.0.0.0:\${CLASH_REMOTE_PORT} -b \${CLASH_REMOTE_BACKEND} -f \${CLASH_REMOTE_CLASH_SECRET_FILE} -a \${CLASH_REMOTE_ALLOW_CIDR} -cert \${CLASH_REMOTE_TLS_CERT} -key \${CLASH_REMOTE_TLS_KEY} -q
 Restart=on-failure
 RestartSec=3
 User=root
@@ -1097,7 +1104,7 @@ setup_api() {
     # Refresh the installed router generator so the regen below emits the Clash API block.
     install -m 0755 "${LIB_DIR}/mihomo-router-config.py" "${MIHOMO_ROUTER_GEN}"
     install_metacubexd
-    if [[ -f "${RULES_FILE}" ]]; then
+    if [[ "${PGW_SKIP_REGEN_SMART:-0}" != "1" && -f "${RULES_FILE}" ]]; then
         info "Rebuilding smart router config to enable the mihomo API..."
         ( regen_smart ) || warn "smart 配置重建失败；配置规则后可重跑 --setup-api"
     fi

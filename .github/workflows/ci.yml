@@ -54,11 +54,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: 'stable'
-      - name: Test quic-proxy
+      - name: Test Go proxies
         run: |
           set -euo pipefail
-          for prog in quic-proxy; do
+          for prog in quic-proxy wa-shim client-http-proxy; do
             dir="$(mktemp -d)"
             cp "lib/${prog}.go" "lib/${prog}_test.go" "$dir/"
             (cd "$dir" && go mod init "$prog" >/dev/null && go vet ./... && go test ./...)
+            rm -rf "$dir"
+          done
+          for prog in client-socks client-mtproto clash-remote; do
+            dir="$(mktemp -d)"
+            cp "lib/${prog}.go" "$dir/"
+            (cd "$dir" && go mod init "$prog" >/dev/null && go vet ./... && go build -o /dev/null .)
+            rm -rf "$dir"
           done

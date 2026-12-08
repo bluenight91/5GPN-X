@@ -39,11 +39,14 @@ DNS_LOCAL = _dns_servers("MIHOMO_DNS_LOCAL", "223.5.5.5 119.29.29.29 180.76.76.7
 DNS_REMOTE = _dns_servers("MIHOMO_DNS_REMOTE", "1.1.1.1 8.8.8.8 9.9.9.9")
 # default-nameserver bootstraps DoH/DoT hostname resolution; mihomo requires
 # it to be PURE IPs, so DoH URLs from the pool must be filtered out.
-DNS_BOOTSTRAP = _pure_ips(DNS_LOCAL)[:2] or ["223.5.5.5", "119.29.29.29"]
-DNS_CONFIG = {"enable": True, "ipv6": False,
-              "nameserver": DNS_LOCAL + DNS_REMOTE, "fallback": DNS_REMOTE,
+# Prefer overseas pure IPs first (gateway runs outside mainland China).
+DNS_BOOTSTRAP = _pure_ips(DNS_REMOTE)[:2] or ["1.1.1.1", "8.8.8.8"]
+DNS_NAMESERVERS = list(dict.fromkeys(DNS_REMOTE + DNS_LOCAL))
+DNS_FALLBACK = list(dict.fromkeys(DNS_REMOTE))
+DNS_CONFIG = {"enable": True, "ipv6": False, "cache-algorithm": "arc",
+              "nameserver": DNS_NAMESERVERS, "fallback": DNS_FALLBACK,
               "default-nameserver": DNS_BOOTSTRAP,
-              "proxy-server-nameserver": DNS_LOCAL + DNS_REMOTE}
+              "proxy-server-nameserver": DNS_NAMESERVERS}
 DEFAULT_TARGET = os.environ.get("PGW_DEFAULT_TARGET", "direct")
 INTERVAL = int(os.environ.get("PGW_RULESET_INTERVAL", "86400"))
 GEOSITE_MRS = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/%s.mrs"
@@ -188,7 +191,7 @@ def main():
     if not os.path.exists(rules_path):
         die("rules file not found: " + rules_path)
     try:
-        mtu = int(os.environ.get("MIHOMO_MTU", "1400"))
+        mtu = int(os.environ.get("MIHOMO_MTU", "9000"))
     except ValueError:
         die("MIHOMO_MTU must be an integer")
 
@@ -236,8 +239,17 @@ def main():
                                    "url": url, "path": f"./providers/{tag}.mrs",
                                    "interval": INTERVAL, "proxy": "DIRECT"})
 
+    def normalize_ruleset_url(url):
+        # Convert GitHub HTML blob URLs to raw content URLs so mihomo never
+        # downloads HTML pages as rule lists (real production footgun).
+        m = re.match(r"^https?://github\.com/([^/]+)/([^/]+)/blob/(.+)$", url)
+        if m:
+            return f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}"
+        return url
+
     def add_ruleset(source, policy):
         source, behavior_hint = urldefrag(source)
+        source = normalize_ruleset_url(source)
         behavior_hint = behavior_hint.lower()
         if behavior_hint not in ("", "domain", "ipcidr", "classical"):
             die("rule-set URL fragment must be #domain, #ipcidr, or #classical")
@@ -309,8 +321,12 @@ def main():
             if len(parts) < 3:
                 die(f"line {line_number}: rule needs <type>,<value>,<policy>")
             value, policy = parts[1], target(parts[2])
-            if kind in ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "IP-CIDR", "IP-CIDR6"):
+            extra = [p.lower() for p in parts[3:] if p]
+            no_resolve = ",no-resolve" if "no-resolve" in extra else ""
+            if kind in ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD"):
                 rules.append(f"{kind},{value},{policy}")
+            elif kind in ("IP-CIDR", "IP-CIDR6"):
+                rules.append(f"{kind},{value},{policy}{no_resolve}")
             elif kind == "GEOSITE":
                 tag = "geosite_" + re.sub(r"[^a-z0-9_-]", "", value.lower())
                 add_mrs(tag, GEOSITE_MRS % value.lower(), "domain")
@@ -318,7 +334,7 @@ def main():
             elif kind == "GEOIP":
                 tag = "geoip_" + re.sub(r"[^a-z0-9_-]", "", value.lower())
                 add_mrs(tag, GEOIP_MRS % value.lower(), "ipcidr")
-                rules.append(f"RULE-SET,{tag},{policy}")
+                rules.append(f"RULE-SET,{tag},{policy}{no_resolve}")
             elif kind in ("RULE-SET", "RULESET"):
                 add_ruleset(value, policy)
             else:
@@ -329,12 +345,17 @@ def main():
     # referenced by rules — routing still uses exit names directly.
     group_proxies = ["DIRECT"] + [p["name"] for p in proxies]
     config = {"mode": "rule", "log-level": "warning", "ipv6": False, "find-process-mode": "off",
-              "tun": {"enable": True, "stack": os.environ.get("MIHOMO_STACK", "gvisor"),
+              "tcp-concurrent": True, "unified-delay": True,
+              "keep-alive-idle": 15, "keep-alive-interval": 15,
+              "tun": {"enable": True, "stack": os.environ.get("MIHOMO_STACK", "mixed"),
                       "device": "pgw-smart", "auto-route": False, "auto-redirect": False,
-                      "strict-route": False, "mtu": mtu},
+                      "strict-route": False, "mtu": mtu,
+                      "gso": True, "gso-max-size": 65536},
               "sniffer": {"enable": True, "force-dns-mapping": True, "parse-pure-ip": True,
                           "override-destination": True,
-                          "sniff": {"TLS": {"ports": [443, 8443]}, "HTTP": {"ports": [80, "8080-8880"]}}},
+                          "sniff": {"TLS": {"ports": [443, 8443]},
+                                    "QUIC": {"ports": [443]},
+                                    "HTTP": {"ports": [80, "8080-8880"]}}},
               "proxies": proxies,
               "proxy-groups": [{"name": "EXITS", "type": "select", "proxies": group_proxies}],
               "rule-providers": providers, "rules": rules,

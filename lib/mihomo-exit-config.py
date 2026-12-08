@@ -42,11 +42,13 @@ DNS_LOCAL = _dns_servers("MIHOMO_DNS_LOCAL", "223.5.5.5 119.29.29.29 180.76.76.7
 DNS_REMOTE = _dns_servers("MIHOMO_DNS_REMOTE", "1.1.1.1 8.8.8.8 9.9.9.9")
 # default-nameserver bootstraps DoH/DoT hostname resolution; mihomo requires
 # it to be PURE IPs, so DoH URLs from the pool must be filtered out.
-DNS_BOOTSTRAP = _pure_ips(DNS_LOCAL)[:2] or ["223.5.5.5", "119.29.29.29"]
-DNS_CONFIG = {"enable": True, "ipv6": False,
-              "nameserver": DNS_LOCAL + DNS_REMOTE, "fallback": DNS_REMOTE,
+DNS_BOOTSTRAP = _pure_ips(DNS_REMOTE)[:2] or ["1.1.1.1", "8.8.8.8"]
+DNS_NAMESERVERS = list(dict.fromkeys(DNS_REMOTE + DNS_LOCAL))
+DNS_FALLBACK = list(dict.fromkeys(DNS_REMOTE))
+DNS_CONFIG = {"enable": True, "ipv6": False, "cache-algorithm": "arc",
+              "nameserver": DNS_NAMESERVERS, "fallback": DNS_FALLBACK,
               "default-nameserver": DNS_BOOTSTRAP,
-              "proxy-server-nameserver": DNS_LOCAL + DNS_REMOTE}
+              "proxy-server-nameserver": DNS_NAMESERVERS}
 
 
 def b64decode_any(value):
@@ -61,7 +63,7 @@ def b64decode_any(value):
 
 
 def parse_hostport(value):
-    value = re.split(r"[/?#]", value.strip(), 1)[0].strip()
+    value = re.split(r"[/?#]", value.strip(), maxsplit=1)[0].strip()
     match = re.match(r"^\[(.+)\]:(\d+)$", value) or re.match(r"^(.+):(\d+)$", value)
     if not match:
         die(f"cannot parse host:port from {value!r}")
@@ -434,20 +436,25 @@ def main():
             proxy["password"] = os.environ["PGW_PASS"]
     remote_dns = truthy(os.environ.get("PGW_REMOTE_DNS")) or uri.lower().startswith("socks5h://")
     try:
-        mtu = int(os.environ.get("MIHOMO_MTU", "1400"))
+        mtu = int(os.environ.get("MIHOMO_MTU", "9000"))
     except ValueError:
         die("MIHOMO_MTU must be an integer")
     config = {
         "mode": "rule", "log-level": "warning", "ipv6": False, "find-process-mode": "off",
-        "tun": {"enable": True, "stack": os.environ.get("MIHOMO_STACK", "gvisor"),
+        "tcp-concurrent": True, "unified-delay": True,
+        "keep-alive-idle": 15, "keep-alive-interval": 15,
+        "tun": {"enable": True, "stack": os.environ.get("MIHOMO_STACK", "mixed"),
                 "device": interface_name(name), "auto-route": False, "auto-redirect": False,
-                "strict-route": False, "mtu": mtu},
+                "strict-route": False, "mtu": mtu,
+                "gso": True, "gso-max-size": 65536},
         "proxies": [proxy], "rules": ["MATCH,out"], "dns": DNS_CONFIG,
     }
     if remote_dns:
         config["sniffer"] = {"enable": True, "force-dns-mapping": True, "parse-pure-ip": True,
                              "override-destination": True,
-                             "sniff": {"TLS": {"ports": [443, 8443]}, "HTTP": {"ports": [80, "8080-8880"]}}}
+                             "sniff": {"TLS": {"ports": [443, 8443]},
+                                       "QUIC": {"ports": [443]},
+                                       "HTTP": {"ports": [80, "8080-8880"]}}}
     sys.stdout.write(json.dumps(config, indent=2, ensure_ascii=False) + "\n")
 
 

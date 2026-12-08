@@ -13,13 +13,13 @@ iOS 描述文件）或明文 DNS 接入，DNS 答案决定"直连还是进网关
 
 | 组件 | 职责 | 身份 |
 | --- | --- | --- |
-| `mosdns` | DNS 入口（DoT `:853` + UDP/TCP `:53`），按规则把命中域名改写为网关地址 | `mosdns` 用户 |
-| `sniproxy` | TCP `80`/`443` SNI 透明代理（仅监听 `127.0.0.1:8443` 与 `0.0.0.0:80`） | root 启动，自降 `pxout` |
-| `wa-shim` | 公网 TCP `443` 前置（WhatsApp no-SNI 分流），fail-open 到 sniproxy | `pxout` |
-| `quic-proxy` | UDP `443` QUIC 透明代理 | `pxout` |
-| `5gpn-mihomo@<exit>` | 每个出口一个 mihomo 实例 + 独立 TUN 设备 | root（需建 TUN） |
+| `mosdns` | DNS 入口（DoT `:853` + UDP/TCP `:53`），按规则把命中域名改写为网关地址；私网代理域名抑制 HTTPS/SVCB(65/64) 防 ECH 破坏分流；延迟触发 fallback + 持久化缓存 | `mosdns` 用户 |
+| `sniproxy` | TCP `80` HTTP 透明代理 + `127.0.0.1:8443` TLS fail-open 后端 | root 启动，自降 `pxout` |
+| `wa-shim` | 原生 Go TCP `443` 零拷贝（`splice(2)`）网关：WhatsApp no-SNI 分流 + TLS ClientHello 直连 SNI 快路径，未命中 fail-open 到 sniproxy（无 Go 环境回退 `wa-shim.py`） | `pxout` |
+| `quic-proxy` | 原生 Go UDP `443` QUIC v1/v2 透明代理（分片无锁热路径、PQ CRYPTO 重组、IPv4 DNS 缓存、客户端 CIDR ACL） | `pxout` |
+| `5gpn-mihomo@<exit>` | 每个出口一个 mihomo 实例 + 独立 TUN 设备（默认 `mixed` 栈 + `gso` + `mtu 9000` + TLS/QUIC/HTTP sniffer） | root（需建 TUN） |
 | `5gpn-tgbot` | Telegram 控制面 | root（编排服务） |
-| `5gpn-api` | HTTP 控制 API + 静态 webui（默认仅回环 `:8444`） | root（编排服务） |
+| `5gpn-api` | HTTP/1.1 Keep-Alive + Gzip 控制 API + 静态 webui（默认仅回环 `:8444`，证书热重载） | root（编排服务） |
 | `5gpn-failover.timer` | 出口自愈 watchdog（每 60s 一跳，**默认关闭**，I11） | root（编排服务） |
 | `5gpn-ios-profile.socket` | iOS 描述文件 HTTP 分发（每连接一个实例） | root 短时 |
 | 可选 | `5gpn-mtproxy`、`5gpn-client-mtproto`、`5gpn-client-socks`、`5gpn-client-http-proxy`、`5gpn-clash-remote` | 各自专用用户 |
@@ -44,7 +44,7 @@ Android Private DNS / iOS 描述文件          明文 DNS
                         |
               客户端连接网关 80/443(TCP)、443(UDP)
                         |
-        wa-shim(:443) → sniproxy(:8443) / sniproxy(:80) / quic-proxy(UDP:443)
+        wa-shim(:443, Go splice 直连 SNI / fail-open sniproxy:8443) / sniproxy(:80) / quic-proxy(UDP:443)
                         |
               以 pxout 用户发出 → fwmark 打标
                         |

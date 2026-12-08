@@ -297,23 +297,36 @@ preflight_exit() {
     fi
 }
 check_exits() {
-    local n hp host port state typ
+    local n hp host port typ tmpdir idx=0
+    tmpdir="$(mktemp -d)"
+    local names=()
     while IFS= read -r n; do
         [[ -z "$n" ]] && continue
         typ="$(exit_type "$n")"
         [[ "$typ" == "router" ]] && continue   # router targets listed individually
+        names+=("$n")
         hp="$(exit_server "$n")"; host="${hp%% *}"; port="${hp##* }"
-        if [[ -z "$host" ]]; then
-            state="n/a"
-        elif [[ "$typ" == "hysteria2" || "$typ" == "tuic" || "$typ" == "masque" ]]; then
-            state="udp"    # UDP transport: TCP probe is not applicable
-        elif exit_reachable "$host" "$port"; then
-            state="UP"
-        else
-            state="DOWN"
-        fi
-        printf '  %-12s %-22s %s\n' "$n" "${host:+${host}:${port}}" "$state"
+        (
+            local state
+            if [[ -z "$host" ]]; then
+                state="n/a"
+            elif [[ "$typ" == "hysteria2" || "$typ" == "tuic" || "$typ" == "masque" ]]; then
+                state="udp"    # UDP transport: TCP probe is not applicable
+            elif exit_reachable "$host" "$port"; then
+                state="UP"
+            else
+                state="DOWN"
+            fi
+            printf '  %-12s %-22s %s\n' "$n" "${host:+${host}:${port}}" "$state" > "${tmpdir}/${idx}"
+        ) &
+        idx=$((idx + 1))
     done < <(list_exit_names)
+    wait
+    local i
+    for ((i=0; i<idx; i++)); do
+        [[ -f "${tmpdir}/${i}" ]] && cat "${tmpdir}/${i}"
+    done
+    rm -rf "$tmpdir"
 }
 exit_wait_device() {
     local iface i; iface="$(exit_iface "$1")"
@@ -559,7 +572,9 @@ PYNAME
         chmod 600 "${EXITS_DIR}/${name}.uri"
         echo "$type" > "$(exit_type_file "$name")"
         # New exits must appear in the smart router (metacubexd/delay tests).
-        [[ -f "${RULES_FILE}" ]] && { (regen_smart) >/dev/null 2>&1 || warn "smart 配置重建失败；可稍后手动 --set-rules"; }
+        if [[ "${PGW_SKIP_REGEN_SMART:-0}" != "1" && -f "${RULES_FILE}" ]]; then
+            (regen_smart) >/dev/null 2>&1 || warn "smart 配置重建失败；可稍后手动 --set-rules"
+        fi
         ok "Exit '$name' added (type: $type)"
         info "Activate it with: $0 --set-exit $name"
         return
@@ -1093,7 +1108,7 @@ set_policy() {
     esac
     mkdir -p "$(dirname "${POLICY_MAP}")"; touch "${POLICY_MAP}"
     old="$(mktemp)"; cp -a "${POLICY_MAP}" "$old"
-    grep -vF "${cat}=" "${POLICY_MAP}" > "${POLICY_MAP}.tmp" 2>/dev/null || true
+    awk -F= -v c="$cat" '$1!=c' "${POLICY_MAP}" > "${POLICY_MAP}.tmp" 2>/dev/null || true
     mv "${POLICY_MAP}.tmp" "${POLICY_MAP}"
     printf '%s=%s\n' "$cat" "$target" >> "${POLICY_MAP}"
     if ! (regen_smart); then

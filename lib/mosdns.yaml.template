@@ -85,17 +85,19 @@ __LOCAL_SECONDARY_UPSTREAMS__
     args:
       primary: remote_primary
       secondary: remote_secondary
-      threshold: 1000
-      always_standby: true
+      threshold: 500
+      always_standby: false
 
   # China DNS: UDP race -> 150ms timeout -> TCP race -> overseas fallback.
+  # always_standby is false so healthy primary responses never blast TCP or
+  # overseas fallback upstreams on every cache miss.
   - tag: local_udp_tcp_fallback
     type: fallback
     args:
       primary: local_primary
       secondary: local_secondary
       threshold: 150
-      always_standby: true
+      always_standby: false
 
   - tag: local_fallback
     type: fallback
@@ -103,19 +105,23 @@ __LOCAL_SECONDARY_UPSTREAMS__
       primary: local_udp_tcp_fallback
       secondary: local_overseas_fallback
       threshold: 800
-      always_standby: true
+      always_standby: false
 
   - tag: remote_cache
     type: cache
     args:
       size: __CACHE_SIZE__
-      lazy_cache_ttl: 300
+      lazy_cache_ttl: 86400
+      dump_file: /etc/mosdns/remote-cache.dump
+      dump_interval: 600
 
   - tag: local_cache
     type: cache
     args:
       size: __CACHE_SIZE__
-      lazy_cache_ttl: 300
+      lazy_cache_ttl: 86400
+      dump_file: /etc/mosdns/local-cache.dump
+      dump_interval: 600
 
   - tag: remote_resolve
     type: sequence
@@ -151,6 +157,14 @@ __LOCAL_SECONDARY_UPSTREAMS__
       - matches:
           - qname $direct_domains
         exec: goto remote_resolve
+      # Suppress HTTPS (65) / SVCB (64) records for proxied domains so iOS/Chrome
+      # never stall on un-spoofed HTTPS RRs or leak ECH that breaks SNI routing.
+      - matches:
+          - qtype 65 64
+        exec: reject 0
+      - matches:
+          - has_resp
+        exec: accept
       - matches:
           - qname $gfw_domains
         exec: black_hole __SERVER_IP__

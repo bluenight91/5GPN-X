@@ -40,8 +40,16 @@ type proxy struct {
 
 func main() {
 	flag.Parse()
-	if *username == "" || *password == "" {
-		fmt.Fprintln(os.Stderr, "client-http-proxy: -u and -P are required")
+	user := *username
+	if user == "" {
+		user = os.Getenv("HTTP_PROXY_USER")
+	}
+	pass := *password
+	if pass == "" {
+		pass = os.Getenv("HTTP_PROXY_PASS")
+	}
+	if user == "" || pass == "" {
+		fmt.Fprintln(os.Stderr, "client-http-proxy: -u/HTTP_PROXY_USER and -P/HTTP_PROXY_PASS are required")
 		os.Exit(2)
 	}
 	nets, err := parseCIDRs(*allowCIDR)
@@ -52,13 +60,14 @@ func main() {
 	dialer := &net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}
 	p := &proxy{
 		nets: nets,
-		user: *username,
-		pass: *password,
+		user: user,
+		pass: pass,
 		transport: &http.Transport{
 			Proxy:                 nil,
 			DialContext:           dialer.DialContext,
 			ForceAttemptHTTP2:     true,
 			MaxIdleConns:          128,
+			MaxIdleConnsPerHost:   32,
 			IdleConnTimeout:       90 * time.Second,
 			TLSHandshakeTimeout:   15 * time.Second,
 			ResponseHeaderTimeout: 30 * time.Second,
@@ -265,9 +274,26 @@ func copyHeaders(dst, src http.Header) {
 }
 
 func relay(client net.Conn, clientReader *bufio.Reader, upstream net.Conn) {
+	if tc, ok := client.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
+	if tc, ok := upstream.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
+	// Drain any bytes buffered by net/http before handing raw net.Conn to
+	// io.Copy so Go engages Linux splice(2) zero-copy between TCP sockets.
+	if clientReader != nil {
+		if n := clientReader.Buffered(); n > 0 {
+			if _, err := io.CopyN(upstream, clientReader, int64(n)); err != nil {
+				return
+			}
+		}
+	}
 	done := make(chan struct{}, 2)
 	go func() {
-		_, _ = io.Copy(upstream, clientReader)
+		_, _ = io.Copy(upstream, client)
 		if tcp, ok := upstream.(*net.TCPConn); ok {
 			_ = tcp.CloseWrite()
 		}
@@ -281,4 +307,13 @@ func relay(client net.Conn, clientReader *bufio.Reader, upstream net.Conn) {
 		done <- struct{}{}
 	}()
 	<-done
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+		_ = client.SetDeadline(time.Now())
+		_ = upstream.SetDeadline(time.Now())
+		<-done
+	}
 }

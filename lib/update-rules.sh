@@ -144,8 +144,8 @@ parse_chinalist() {
 
 yaml_upstreams() {
     local input="${1:-}" fallback="${2:-}" mode="${3:-primary}"
-    local protocol="${4:-udp}"
-    python3 - "$input" "$fallback" "$mode" "$protocol" <<'PY'
+    local protocol="${4:-udp}" bootstrap_hint="${5:-}"
+    python3 - "$input" "$fallback" "$mode" "$protocol" "$bootstrap_hint" <<'PY'
 import ipaddress
 import sys
 from urllib.parse import urlsplit
@@ -154,18 +154,35 @@ items = list(dict.fromkeys(sys.argv[1].replace(",", " ").split()))
 fallbacks = sys.argv[2].split()
 mode = sys.argv[3]
 protocol = sys.argv[4] if len(sys.argv) > 4 else "udp"
-bootstrap = "223.5.5.5"
+bootstrap_hint = sys.argv[5] if len(sys.argv) > 5 else ""
+
+def pick_bootstrap(hint):
+    for tok in hint.replace(",", " ").split():
+        host = tok.split(":", 1)[0] if "://" not in tok else ""
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.version == 4:
+                return str(ip)
+        except ValueError:
+            continue
+    return "1.1.1.1"
+
+bootstrap = pick_bootstrap(bootstrap_hint)
 
 
 def urlsplit_host(value):
     return urlsplit(value).hostname or ""
 if mode == "primary":
-    selected = items[:1] if items else fallbacks[:1]
+    selected = items[:2] if len(items) >= 2 else (items[:1] if items else fallbacks[:2])
 elif mode == "secondary":
-    selected = items[1:] if len(items) > 1 else [next((item for item in fallbacks if item != items[0]), fallbacks[0])] if items else fallbacks[1:]
+    selected = items[2:] if len(items) > 2 else (items[1:] if len(items) > 1 else [next((item for item in fallbacks if item != items[0]), fallbacks[0])] if items else fallbacks[1:])
 elif mode == "all":
-    # Use all items (for China DNS 4-server race).
+    # Use all items (for China DNS UDP race).
     selected = items if items else fallbacks
+elif mode == "all_tcp":
+    # TCP fallback for plain IP resolvers; avoid duplicating DoH/DoT already tried in primary.
+    plain = [x for x in (items or fallbacks) if "://" not in x]
+    selected = plain if plain else (items or fallbacks)
 else:
     selected = items if items else fallbacks
 if not selected:
@@ -261,10 +278,10 @@ except (ValueError, TypeError):
     print("139.226.48.1")
 PY
 )
-    remote_primary=$(yaml_upstreams "$remote_dns" "1.1.1.1 8.8.8.8 9.9.9.9" primary udp)
-    remote_secondary=$(yaml_upstreams "$remote_dns" "9.9.9.9 1.0.0.1" secondary udp)
-    local_primary=$(yaml_upstreams "$local_dns" "101.226.4.6 218.30.118.6 180.76.76.76 119.29.29.29" all udp)
-    local_secondary=$(yaml_upstreams "$local_dns" "101.226.4.6 218.30.118.6 180.76.76.76 119.29.29.29" all tcp)
+    remote_primary=$(yaml_upstreams "$remote_dns" "1.1.1.1 8.8.8.8 9.9.9.9" primary udp "$remote_dns")
+    remote_secondary=$(yaml_upstreams "$remote_dns" "9.9.9.9 1.0.0.1" secondary udp "$remote_dns")
+    local_primary=$(yaml_upstreams "$local_dns" "101.226.4.6 218.30.118.6 180.76.76.76 119.29.29.29" all udp "$remote_dns")
+    local_secondary=$(yaml_upstreams "$local_dns" "101.226.4.6 218.30.118.6 180.76.76.76 119.29.29.29" all_tcp tcp "$remote_dns")
 
     python3 - "$MOSDNS_TEMPLATE" "$MOSDNS_CONF.tmp" "$server_ip" "$cache_size" \
         "$remote_primary" "$remote_secondary" "$local_primary" "$local_secondary" "$ecs_host" \
@@ -296,7 +313,9 @@ PY
         validate_conf=$(mktemp "${BASE_DIR}/config.validate.XXXXXX.yaml")
         validate_log=$(mktemp "${BASE_DIR}/config.validate.XXXXXX.log")
         sed -e 's/"0.0.0.0:53"/"127.0.0.1:0"/g' \
-            -e 's/"0.0.0.0:853"/"127.0.0.1:0"/g' "$MOSDNS_CONF.tmp" > "$validate_conf"
+            -e 's/"0.0.0.0:853"/"127.0.0.1:0"/g' \
+            -e '/dump_file:/d' \
+            -e '/dump_interval:/d' "$MOSDNS_CONF.tmp" > "$validate_conf"
         timeout 2 mosdns start -c "$validate_conf" > "$validate_log" 2>&1 || rc=$?
         if [[ $rc -ne 0 && $rc -ne 124 ]]; then
             cat "$validate_log" >&2
@@ -314,7 +333,17 @@ echo "[$(date)] Starting mosdns rule update..."
 mkdir -p "$BASE_DIR"
 touch "$GFWLIST_EXTRA_FILE"
 
-if wget -qO "$GFWLIST_RAW.tmp" "$GFWLIST_URL" 2>/dev/null; then
+# Fetch GFWList and ChinaList concurrently with bounded timeouts.
+gfw_ok=0
+china_ok=0
+wget -q --timeout=20 --tries=2 -O "$GFWLIST_RAW.tmp" "$GFWLIST_URL" 2>/dev/null &
+pid_gfw=$!
+wget -q --timeout=20 --tries=2 -O "$CHINALIST_RAW.tmp" "$CHINALIST_URL" 2>/dev/null &
+pid_china=$!
+wait "$pid_gfw" && gfw_ok=1 || true
+wait "$pid_china" && china_ok=1 || true
+
+if [[ "$gfw_ok" -eq 1 && -s "$GFWLIST_RAW.tmp" ]]; then
     mv "$GFWLIST_RAW.tmp" "$GFWLIST_RAW"
     parse_gfwlist
 else
@@ -326,7 +355,7 @@ append_local_gfwlist_extras
 append_default_rule_domains
 sort -u -o "$GFWLIST_FILE" "$GFWLIST_FILE"
 
-if wget -qO "$CHINALIST_RAW.tmp" "$CHINALIST_URL" 2>/dev/null; then
+if [[ "$china_ok" -eq 1 && -s "$CHINALIST_RAW.tmp" ]]; then
     mv "$CHINALIST_RAW.tmp" "$CHINALIST_RAW"
     parse_chinalist
 else

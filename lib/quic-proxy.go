@@ -1,14 +1,17 @@
-// quic-proxy.go - Lightweight QUIC SNI transparent proxy
-// Listens on UDP :443, extracts SNI from QUIC Initial packets (RFC 9000),
-// then forwards UDP datagrams to the backend server.
+// quic-proxy.go - High-performance QUIC v1/v2 SNI transparent proxy.
+// Listens on UDP :443, extracts SNI from QUIC Initial packets (RFC 9000 v1 &
+// RFC 9369 v2, including multi-packet Post-Quantum fragmented ClientHello),
+// resolves IPv4 through an in-process singleflight TTL DNS cache, and forwards
+// UDP datagrams with a zero-allocation, lock-sharded hot path.
 //
 // Pure Go standard library only (no external deps).
-// Build: go build -o quic-proxy quic-proxy.go
-// Run:   ./quic-proxy -l :443
+// Build: go build -ldflags="-s -w" -o quic-proxy quic-proxy.go
+// Run:   ./quic-proxy -l :443 -a 172.22.0.0/16 -resolver 127.0.0.1:53
 
 package main
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
@@ -17,169 +20,447 @@ import (
 	"flag"
 	"log"
 	"net"
+	"net/netip"
 	"os"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 const (
-	quicVersion1      = 0x00000001
-	longHeaderForm    = 0x80
-	initialPacketType = 0x00 // bits 4-5 of first byte = 00
-	initialSaltV1     = "\x38\x76\x2c\xf7\xf5\x59\x34\xb3\x4d\x17\x9a\xe6\xa4\xc8\x0c\xad\xcc\xbb\x7f\x0a"
-	tagSize           = 16
+	quicVersion1        = 0x00000001
+	quicVersion2        = 0x6b3343cf
+	initialPacketTypeV1 = 0x00 // bits 4-5 = 00 (RFC 9000)
+	initialPacketTypeV2 = 0x01 // bits 4-5 = 01 (RFC 9369)
+	initialSaltV1       = "\x38\x76\x2c\xf7\xf5\x59\x34\xb3\x4d\x17\x9a\xe6\xa4\xc8\x0c\xad\xcc\xbb\x7f\x0a"
+	initialSaltV2       = "\x0d\xed\xe3\xde\xf7\x00\xa6\xdb\x81\x93\x81\xbe\x6e\x26\x9d\xcb\xf9\xbd\x2e\xd9"
+	tagSize             = 16
+
+	numShards          = 64
+	backendReadBufSize = 4096 // QUIC WAN packets fit well within 4KB (16x less RAM than 65KB/session)
+	maxPendingClients  = 256
+	maxPendingPackets  = 6
+	maxPendingCrypto   = 8192
+	setupWorkerCount   = 16
+	setupQueueSize     = 256
 )
 
 var (
-	listenAddr  = flag.String("l", ":443", "Listen address (UDP)")
-	idleTimeout = flag.Duration("idle-timeout", 300*time.Second, "UDP session idle timeout")
-	debug       = flag.Bool("debug", false, "Enable debug logging")
+	listenAddr   = flag.String("l", ":443", "Listen address (UDP)")
+	allowCIDR    = flag.String("a", "", "Optional comma-separated allowed client CIDRs")
+	resolverAddr = flag.String("resolver", "", "Optional IPv4 DNS resolver ip[:port] (default system /etc/resolv.conf)")
+	selfIPsFlag  = flag.String("self-ips", "", "Optional comma-separated self IPs to reject (loop guard)")
+	idleTimeout  = flag.Duration("idle-timeout", 180*time.Second, "UDP session idle timeout")
+	maxSessions  = flag.Int("max-sessions", 4096, "Maximum concurrent UDP sessions")
+	dnsTTL       = flag.Duration("dns-ttl", 60*time.Second, "Minimum DNS cache TTL")
+	debug        = flag.Bool("debug", false, "Enable debug logging")
 )
 
 type Session struct {
-	clientAddr   *net.UDPAddr
-	backendConn  *net.UDPConn
-	lastActivity time.Time
-	mu           sync.Mutex
+	clientAddr  netip.AddrPort
+	backendConn *net.UDPConn
+	lastSeen    atomic.Int64 // coarse unix seconds
+}
+
+type sessionShard struct {
+	mu       sync.RWMutex
+	sessions map[netip.AddrPort]*Session
+}
+
+type pendingHandshake struct {
+	packets [][]byte
+	crypto  map[uint64][]byte
+	total   int
+	created int64
+}
+
+type setupJob struct {
+	clientAddr netip.AddrPort
+	data       []byte
+}
+
+type dnsEntry struct {
+	ip      net.IP
+	expires int64
+}
+
+type dnsFlight struct {
+	done chan struct{}
+	ip   net.IP
+}
+
+type dnsResolver struct {
+	resolverAddr string
+	selfIPs      map[netip.Addr]struct{}
+	minTTL       time.Duration
+	maxTTL       time.Duration
+
+	mu      sync.RWMutex
+	cache   map[string]dnsEntry
+	fmu     sync.Mutex
+	flights map[string]*dnsFlight
+}
+
+func newDNSResolver(addr string, selfIPs map[netip.Addr]struct{}, minTTL time.Duration) *dnsResolver {
+	if minTTL < 10*time.Second {
+		minTTL = 10 * time.Second
+	}
+	return &dnsResolver{
+		resolverAddr: addr,
+		selfIPs:      selfIPs,
+		minTTL:       minTTL,
+		maxTTL:       300 * time.Second,
+		cache:        make(map[string]dnsEntry, 1024),
+		flights:      make(map[string]*dnsFlight),
+	}
+}
+
+func (d *dnsResolver) isBlocked(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if !ip.Is4() {
+		return true
+	}
+	if _, ok := d.selfIPs[ip]; ok {
+		return true
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+}
+
+func (d *dnsResolver) lookupIPv4(ctx context.Context, host string) (net.IP, bool) {
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if host == "" {
+		return nil, false
+	}
+	if a, err := netip.ParseAddr(host); err == nil {
+		if d.isBlocked(a) {
+			return nil, false
+		}
+		b := a.Unmap().As4()
+		return net.IP(b[:]), true
+	}
+
+	now := time.Now().Unix()
+	d.mu.RLock()
+	if ent, ok := d.cache[host]; ok && now < ent.expires {
+		ip := ent.ip
+		d.mu.RUnlock()
+		return ip, true
+	}
+	d.mu.RUnlock()
+
+	d.fmu.Lock()
+	if fl, ok := d.flights[host]; ok {
+		d.fmu.Unlock()
+		select {
+		case <-fl.done:
+			return fl.ip, fl.ip != nil
+		case <-ctx.Done():
+			return nil, false
+		}
+	}
+	fl := &dnsFlight{done: make(chan struct{})}
+	d.flights[host] = fl
+	d.fmu.Unlock()
+
+	ip := d.doLookup(ctx, host)
+	if ip != nil {
+		d.mu.Lock()
+		if len(d.cache) > 16384 {
+			for k, v := range d.cache {
+				if now >= v.expires || len(d.cache) > 12288 {
+					delete(d.cache, k)
+				}
+			}
+		}
+		d.cache[host] = dnsEntry{
+			ip:      ip,
+			expires: time.Now().Add(d.minTTL).Unix(),
+		}
+		d.mu.Unlock()
+	}
+
+	fl.ip = ip
+	close(fl.done)
+	d.fmu.Lock()
+	delete(d.flights, host)
+	d.fmu.Unlock()
+	return ip, ip != nil
+}
+
+func (d *dnsResolver) doLookup(ctx context.Context, host string) net.IP {
+	res := net.DefaultResolver
+	if d.resolverAddr != "" {
+		target := d.resolverAddr
+		if _, _, err := net.SplitHostPort(target); err != nil {
+			target = net.JoinHostPort(strings.Trim(target, "[]"), "53")
+		}
+		res = &net.Resolver{
+			PreferGo: true,
+			Dial: func(dctx context.Context, _, _ string) (net.Conn, error) {
+				dialer := net.Dialer{Timeout: 2 * time.Second}
+				return dialer.DialContext(dctx, "udp", target)
+			},
+		}
+	}
+	qctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	addrs, err := res.LookupNetIP(qctx, "ip4", host)
+	cancel()
+	if err != nil || len(addrs) == 0 {
+		return nil
+	}
+	ips := make([]net.IP, 0, len(addrs))
+	for _, a := range addrs {
+		if d.isBlocked(a) {
+			continue
+		}
+		b := a.Unmap().As4()
+		ips = append(ips, net.IP(b[:]))
+	}
+	if ip, ok := selectBackendIPv4(ips); ok {
+		return ip
+	}
+	return nil
 }
 
 type SessionManager struct {
-	sessions map[string]*Session
-	mu       sync.RWMutex
-	listener *net.UDPConn
+	shards      [numShards]sessionShard
+	listener    *net.UDPConn
+	dns         *dnsResolver
+	allowCIDRs  []netip.Prefix
+	maxSessions int64
+	activeCount atomic.Int64
+	nowUnix     atomic.Int64
+
+	pendingMu sync.Mutex
+	pending   map[netip.AddrPort]*pendingHandshake
+
+	setupCh chan setupJob
+	bufPool sync.Pool
 }
 
-func main() {
-	flag.Parse()
-	if *debug {
-		log.SetFlags(log.LstdFlags | log.Lshortfile)
+func newSessionManager(conn *net.UDPConn, dns *dnsResolver, allow []netip.Prefix, maxSess int) *SessionManager {
+	m := &SessionManager{
+		listener:    conn,
+		dns:         dns,
+		allowCIDRs:  allow,
+		maxSessions: int64(maxSess),
+		pending:     make(map[netip.AddrPort]*pendingHandshake, 64),
+		setupCh:     make(chan setupJob, setupQueueSize),
+		bufPool: sync.Pool{
+			New: func() any {
+				b := make([]byte, backendReadBufSize)
+				return &b
+			},
+		},
 	}
-
-	addr, err := net.ResolveUDPAddr("udp", *listenAddr)
-	if err != nil {
-		log.Fatalf("ResolveUDPAddr error: %v", err)
+	m.nowUnix.Store(time.Now().Unix())
+	for i := range m.shards {
+		m.shards[i].sessions = make(map[netip.AddrPort]*Session, 32)
 	}
-	conn, err := net.ListenUDP("udp", addr)
-	if err != nil {
-		log.Fatalf("ListenUDP error: %v", err)
+	for i := 0; i < setupWorkerCount; i++ {
+		go m.setupWorker()
 	}
-	defer conn.Close()
+	go m.clockAndGCLoop()
+	return m
+}
 
-	log.Printf("QUIC SNI Proxy listening on UDP %s", *listenAddr)
+func shardIndex(ap netip.AddrPort) uint32 {
+	b := ap.Addr().As16()
+	var h uint32 = 2166136261
+	h = (h ^ uint32(b[12])) * 16777619
+	h = (h ^ uint32(b[13])) * 16777619
+	h = (h ^ uint32(b[14])) * 16777619
+	h = (h ^ uint32(b[15])) * 16777619
+	p := ap.Port()
+	h = (h ^ uint32(p&0xff)) * 16777619
+	h = (h ^ uint32(p>>8)) * 16777619
+	return h & (numShards - 1)
+}
 
-	mgr := &SessionManager{
-		sessions: make(map[string]*Session),
-		listener: conn,
+func (m *SessionManager) isAllowed(ap netip.AddrPort) bool {
+	if len(m.allowCIDRs) == 0 {
+		return true
 	}
-	go mgr.gcLoop()
-
-	buf := make([]byte, 65535)
-	for {
-		n, clientAddr, err := conn.ReadFromUDP(buf)
-		if err != nil {
-			if !os.IsTimeout(err) {
-				log.Printf("ReadFromUDP error: %v", err)
-			}
-			continue
+	ip := ap.Addr().Unmap()
+	for _, p := range m.allowCIDRs {
+		if p.Contains(ip) {
+			return true
 		}
-		// Hot path: forward to an existing session inline (no goroutine, no
-		// per-packet allocation, preserves datagram order). Only the one-off
-		// session setup (SNI parse + DNS + dial) is offloaded to a goroutine.
-		key := clientAddr.String()
-		mgr.mu.RLock()
-		sess, exists := mgr.sessions[key]
-		mgr.mu.RUnlock()
-		if exists {
-			sess.mu.Lock()
-			sess.lastActivity = time.Now()
-			bc := sess.backendConn
-			sess.mu.Unlock()
-			if bc != nil {
-				if _, err := bc.Write(buf[:n]); err != nil && *debug {
-					log.Printf("[%s] Write to backend error: %v", key, err)
-				}
-			}
-			continue
-		}
-		data := make([]byte, n)
-		copy(data, buf[:n])
-		go mgr.handleNewSession(data, clientAddr)
+	}
+	return false
+}
+
+func (m *SessionManager) getSession(ap netip.AddrPort) *Session {
+	sh := &m.shards[shardIndex(ap)]
+	sh.mu.RLock()
+	sess := sh.sessions[ap]
+	sh.mu.RUnlock()
+	return sess
+}
+
+func (m *SessionManager) setupWorker() {
+	for job := range m.setupCh {
+		m.handleNewSession(job.data, job.clientAddr)
 	}
 }
 
-func (m *SessionManager) handleNewSession(data []byte, clientAddr *net.UDPAddr) {
-	key := clientAddr.String()
+func (m *SessionManager) handleNewSession(data []byte, clientAddr netip.AddrPort) {
+	// Re-check if another worker already established the session.
+	if sess := m.getSession(clientAddr); sess != nil {
+		sess.lastSeen.Store(m.nowUnix.Load())
+		_, _ = sess.backendConn.Write(data)
+		return
+	}
 
-	sni, ok := extractSNI(data)
+	sni, packetsToSend, ok := m.extractOrReassembleSNI(clientAddr, data)
 	if !ok || sni == "" {
-		if *debug {
-			log.Printf("[%s] Not a QUIC Initial, drop", key)
-		}
 		return
 	}
 
-	// Resolve SNI
-	ips, err := net.LookupIP(sni)
-	if err != nil || len(ips) == 0 {
-		if *debug {
-			log.Printf("[%s] DNS lookup failed for '%s': %v", key, sni, err)
-		}
-		return
-	}
-	backendIP, ok := selectBackendIPv4(ips)
+	backendIP, ok := m.dns.lookupIPv4(context.Background(), sni)
 	if !ok {
 		if *debug {
-			log.Printf("[%s] DNS lookup for '%s' returned no IPv4 address", key, sni)
+			log.Printf("[%s] DNS lookup failed for '%s'", clientAddr, sni)
+		}
+		return
+	}
+
+	if m.activeCount.Load() >= m.maxSessions {
+		if *debug {
+			log.Printf("[%s] max sessions (%d) reached, drop", clientAddr, m.maxSessions)
 		}
 		return
 	}
 
 	backendAddr := &net.UDPAddr{IP: backendIP, Port: 443}
-	bc, err := net.DialUDP("udp", nil, backendAddr)
+	bc, err := net.DialUDP("udp4", nil, backendAddr)
 	if err != nil {
 		if *debug {
-			log.Printf("[%s] DialUDP to %s error: %v", key, backendAddr, err)
+			log.Printf("[%s] DialUDP to %s error: %v", clientAddr, backendAddr, err)
 		}
 		return
 	}
 
+	now := m.nowUnix.Load()
 	sess := &Session{
-		clientAddr:   clientAddr,
-		backendConn:  bc,
-		lastActivity: time.Now(),
+		clientAddr:  clientAddr,
+		backendConn: bc,
 	}
-	// Two packets from the same new client can race here; keep the first
-	// session and feed this datagram into it instead of leaking a backend conn.
-	m.mu.Lock()
-	if existing, ok := m.sessions[key]; ok {
-		m.mu.Unlock()
+	sess.lastSeen.Store(now)
+
+	sh := &m.shards[shardIndex(clientAddr)]
+	sh.mu.Lock()
+	if existing, exists := sh.sessions[clientAddr]; exists {
+		sh.mu.Unlock()
 		bc.Close()
-		existing.mu.Lock()
-		existing.lastActivity = time.Now()
-		ebc := existing.backendConn
-		existing.mu.Unlock()
-		if ebc != nil {
-			if _, err := ebc.Write(data); err != nil && *debug {
-				log.Printf("[%s] Write to backend error: %v", key, err)
+		existing.lastSeen.Store(now)
+		for _, pkt := range packetsToSend {
+			_, _ = existing.backendConn.Write(pkt)
+		}
+		return
+	}
+	sh.sessions[clientAddr] = sess
+	m.activeCount.Add(1)
+	sh.mu.Unlock()
+
+	for _, pkt := range packetsToSend {
+		if _, err := bc.Write(pkt); err != nil {
+			if *debug {
+				log.Printf("[%s] First packet forward error: %v", clientAddr, err)
+			}
+			m.removeSession(clientAddr)
+			return
+		}
+	}
+
+	go m.relayBackendToClient(sess)
+	if *debug {
+		log.Printf("[%s] New session to %s (%s)", clientAddr, sni, backendIP)
+	}
+}
+
+func (m *SessionManager) extractOrReassembleSNI(clientAddr netip.AddrPort, data []byte) (string, [][]byte, bool) {
+	// Fast path: single-packet QUIC v1/v2 Initial with complete ClientHello.
+	if sni, ok := extractSNI(data); ok && sni != "" {
+		// Flush any previously buffered packets if present.
+		m.pendingMu.Lock()
+		ph := m.pending[clientAddr]
+		delete(m.pending, clientAddr)
+		m.pendingMu.Unlock()
+		if ph != nil {
+			return sni, append(ph.packets, data), true
+		}
+		return sni, [][]byte{data}, true
+	}
+
+	// Slow path: Post-Quantum / fragmented QUIC Initial CRYPTO frames across 2+ datagrams.
+	frags, ok := decryptInitialCryptoFrames(data)
+	if !ok || len(frags) == 0 {
+		return "", nil, false
+	}
+
+	now := m.nowUnix.Load()
+	m.pendingMu.Lock()
+	defer m.pendingMu.Unlock()
+
+	ph, exists := m.pending[clientAddr]
+	if !exists {
+		if len(m.pending) >= maxPendingClients {
+			// Evict stale pending handshakes.
+			for k, v := range m.pending {
+				if now-v.created >= 3 {
+					delete(m.pending, k)
+				}
+			}
+			if len(m.pending) >= maxPendingClients {
+				return "", nil, false
 			}
 		}
-		return
-	}
-	m.sessions[key] = sess
-	m.mu.Unlock()
-
-	if _, err := bc.Write(data); err != nil {
-		if *debug {
-			log.Printf("[%s] First packet forward error: %v", key, err)
+		ph = &pendingHandshake{
+			crypto:  make(map[uint64][]byte, 4),
+			created: now,
 		}
-		m.removeSession(key)
-		return
+		m.pending[clientAddr] = ph
+	}
+	if len(ph.packets) < maxPendingPackets {
+		ph.packets = append(ph.packets, data)
+	}
+	for _, f := range frags {
+		if ph.total+len(f.data) <= maxPendingCrypto {
+			ph.crypto[f.offset] = f.data
+			ph.total += len(f.data)
+		}
 	}
 
-	go m.relayBackendToClient(sess, key)
-	if *debug {
-		log.Printf("[%s] New session to %s (%s)", key, sni, backendIP)
+	// Reassemble contiguous bytes starting at offset 0.
+	assembled := reassembleCrypto(ph.crypto)
+	if len(assembled) > 0 {
+		if sni, ok := extractSNIFromClientHello(assembled); ok && sni != "" {
+			pkts := ph.packets
+			delete(m.pending, clientAddr)
+			return sni, pkts, true
+		}
 	}
+	return "", nil, false
+}
+
+func reassembleCrypto(chunks map[uint64][]byte) []byte {
+	var out []byte
+	var offset uint64
+	for {
+		part, ok := chunks[offset]
+		if !ok || len(part) == 0 {
+			break
+		}
+		out = append(out, part...)
+		offset += uint64(len(part))
+		if len(out) > maxPendingCrypto {
+			break
+		}
+	}
+	return out
 }
 
 func selectBackendIPv4(ips []net.IP) (net.IP, bool) {
@@ -191,194 +472,252 @@ func selectBackendIPv4(ips []net.IP) (net.IP, bool) {
 	return nil, false
 }
 
-func (m *SessionManager) relayBackendToClient(sess *Session, key string) {
-	buf := make([]byte, 65535)
+func (m *SessionManager) relayBackendToClient(sess *Session) {
+	bufPtr := m.bufPool.Get().(*[]byte)
+	buf := *bufPtr
+	defer m.bufPool.Put(bufPtr)
+
 	for {
 		n, err := sess.backendConn.Read(buf)
 		if err != nil {
 			if *debug {
-				log.Printf("[%s] Backend read error: %v", key, err)
+				log.Printf("[%s] Backend read error: %v", sess.clientAddr, err)
 			}
-			m.removeSession(key)
+			m.removeSession(sess.clientAddr)
 			return
 		}
-		sess.mu.Lock()
-		sess.lastActivity = time.Now()
-		sess.mu.Unlock()
-		if _, err := m.listener.WriteToUDP(buf[:n], sess.clientAddr); err != nil {
+		sess.lastSeen.Store(m.nowUnix.Load())
+		if _, err := m.listener.WriteToUDPAddrPort(buf[:n], sess.clientAddr); err != nil {
 			if *debug {
-				log.Printf("[%s] WriteToUDP error: %v", key, err)
+				log.Printf("[%s] WriteToUDP error: %v", sess.clientAddr, err)
 			}
-			m.removeSession(key)
+			m.removeSession(sess.clientAddr)
 			return
 		}
 	}
 }
 
-func (m *SessionManager) removeSession(key string) {
-	m.mu.Lock()
-	sess, ok := m.sessions[key]
+func (m *SessionManager) removeSession(ap netip.AddrPort) {
+	sh := &m.shards[shardIndex(ap)]
+	sh.mu.Lock()
+	sess, ok := sh.sessions[ap]
 	if ok {
-		delete(m.sessions, key)
+		delete(sh.sessions, ap)
+		m.activeCount.Add(-1)
 	}
-	m.mu.Unlock()
+	sh.mu.Unlock()
 	if ok && sess.backendConn != nil {
 		sess.backendConn.Close()
 	}
 }
 
-func (m *SessionManager) gcLoop() {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for range ticker.C {
-		now := time.Now()
-		var keys []string
-		m.mu.RLock()
-		for k, s := range m.sessions {
-			s.mu.Lock()
-			idle := now.Sub(s.lastActivity)
-			s.mu.Unlock()
-			if idle > *idleTimeout {
-				keys = append(keys, k)
+func (m *SessionManager) clockAndGCLoop() {
+	clockTick := time.NewTicker(1 * time.Second)
+	defer clockTick.Stop()
+	var ticks uint64
+	timeoutSec := int64(idleTimeout.Seconds())
+	if timeoutSec < 10 {
+		timeoutSec = 10
+	}
+	for t := range clockTick.C {
+		now := t.Unix()
+		m.nowUnix.Store(now)
+		ticks++
+		if ticks%15 == 0 {
+			// Sweep expired pending handshakes.
+			m.pendingMu.Lock()
+			for k, v := range m.pending {
+				if now-v.created >= 3 {
+					delete(m.pending, k)
+				}
 			}
+			m.pendingMu.Unlock()
 		}
-		m.mu.RUnlock()
-		for _, k := range keys {
-			m.removeSession(k)
-			if *debug {
-				log.Printf("[%s] GC idle session", k)
+		if ticks%30 == 0 {
+			for i := range m.shards {
+				sh := &m.shards[i]
+				var stale []*Session
+				sh.mu.Lock()
+				for k, s := range sh.sessions {
+					if now-s.lastSeen.Load() > timeoutSec {
+						delete(sh.sessions, k)
+						m.activeCount.Add(-1)
+						stale = append(stale, s)
+					}
+				}
+				sh.mu.Unlock()
+				for _, s := range stale {
+					if s.backendConn != nil {
+						s.backendConn.Close()
+					}
+					if *debug {
+						log.Printf("[%s] GC idle session", s.clientAddr)
+					}
+				}
 			}
 		}
 	}
 }
 
-// extractSNI decrypts a QUIC v1 Initial packet and returns the SNI hostname.
-func extractSNI(data []byte) (string, bool) {
-	if len(data) < 5 {
-		return "", false
-	}
-	if data[0]&0x80 == 0 {
-		return "", false // short header
+type cryptoFragment struct {
+	offset uint64
+	data   []byte
+}
+
+// decryptInitialCryptoFrames decrypts a QUIC v1 or v2 Initial packet and returns
+// its CRYPTO frames without mutating the input slice.
+func decryptInitialCryptoFrames(data []byte) ([]cryptoFragment, bool) {
+	if len(data) < 5 || data[0]&0x80 == 0 {
+		return nil, false
 	}
 	version := binary.BigEndian.Uint32(data[1:5])
-	if version != quicVersion1 {
-		return "", false
-	}
 	pktType := (data[0] & 0x30) >> 4
-	if pktType != initialPacketType {
-		return "", false
+
+	var salt []byte
+	var keyLabel, ivLabel, hpLabel string
+	switch version {
+	case quicVersion1:
+		if pktType != initialPacketTypeV1 {
+			return nil, false
+		}
+		salt = []byte(initialSaltV1)
+		keyLabel, ivLabel, hpLabel = "quic key", "quic iv", "quic hp"
+	case quicVersion2:
+		if pktType != initialPacketTypeV2 {
+			return nil, false
+		}
+		salt = []byte(initialSaltV2)
+		keyLabel, ivLabel, hpLabel = "quicv2 key", "quicv2 iv", "quicv2 hp"
+	default:
+		return nil, false
 	}
 
 	off := 5
 	if len(data) < off+1 {
-		return "", false
+		return nil, false
 	}
 	dcidLen := int(data[off])
 	off++
 	if len(data) < off+dcidLen {
-		return "", false
+		return nil, false
 	}
 	dcid := data[off : off+dcidLen]
 	off += dcidLen
 
 	if len(data) < off+1 {
-		return "", false
+		return nil, false
 	}
 	scidLen := int(data[off])
 	off++
 	if len(data) < off+scidLen {
-		return "", false
+		return nil, false
 	}
 	off += scidLen
 
 	tokenLen, n := readVarint(data[off:])
-	if n == 0 || len(data) < off+n+int(tokenLen) {
-		return "", false
+	if n == 0 || uint64(len(data)-(off+n)) < tokenLen {
+		return nil, false
 	}
 	off += n + int(tokenLen)
 
 	length, n := readVarint(data[off:])
-	if n == 0 || uint64(len(data)-off) < length {
-		return "", false
+	if n == 0 || uint64(len(data)-(off+n)) < length {
+		return nil, false
 	}
 	off += n
-	if off+int(length) > len(data) {
-		return "", false
-	}
 	protected := data[off : off+int(length)]
 
-	// Derive keys
-	initialSecret := hkdfExtract([]byte(initialSaltV1), dcid)
+	// Derive initial keys
+	initialSecret := hkdfExtract(salt, dcid)
 	clientInitialSecret := hkdfExpandLabel(initialSecret, "client in", nil, 32)
-	key := hkdfExpandLabel(clientInitialSecret, "quic key", nil, 16)
-	iv := hkdfExpandLabel(clientInitialSecret, "quic iv", nil, 12)
-	hp := hkdfExpandLabel(clientInitialSecret, "quic hp", nil, 16)
+	key := hkdfExpandLabel(clientInitialSecret, keyLabel, nil, 16)
+	iv := hkdfExpandLabel(clientInitialSecret, ivLabel, nil, 12)
+	hp := hkdfExpandLabel(clientInitialSecret, hpLabel, nil, 16)
 
 	// Header protection (AES-128-ECB)
 	hpCipher, err := aes.NewCipher(hp)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
 	if len(protected) < 5 {
-		return "", false
+		return nil, false
 	}
 	sampleOffset := 4
 	if len(protected) < sampleOffset+16 {
 		sampleOffset = 0
 	}
 	if sampleOffset+16 > len(protected) {
-		return "", false
+		return nil, false
 	}
-	sample := protected[sampleOffset : sampleOffset+16]
-	mask := make([]byte, 16)
-	hpCipher.Encrypt(mask, sample)
+	var mask [16]byte
+	hpCipher.Encrypt(mask[:], protected[sampleOffset:sampleOffset+16])
 
 	firstByte := data[0] ^ (mask[0] & 0x1f)
 	pnLen := int(firstByte&0x03) + 1
 	if len(protected) < pnLen {
-		return "", false
+		return nil, false
 	}
-	packetNumber := make([]byte, pnLen)
+	var packetNumber [4]byte
 	for i := 0; i < pnLen; i++ {
 		packetNumber[i] = protected[i] ^ mask[1+i]
 	}
-	pn := 0
-	for i := 0; i < pnLen; i++ {
-		pn = (pn << 8) | int(packetNumber[i])
-	}
 
-	// Nonce = iv XOR packet_number (left-padded)
-	nonce := make([]byte, 12)
-	copy(nonce, iv)
+	var nonce [12]byte
+	copy(nonce[:], iv)
 	for i := 0; i < pnLen; i++ {
 		nonce[11-i] ^= packetNumber[pnLen-1-i]
 	}
 
-	// AEAD decrypt
 	aesBlock, err := aes.NewCipher(key)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
 	aead, err := cipher.NewGCM(aesBlock)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
 
 	aad := make([]byte, off+pnLen)
 	copy(aad, data[:off+pnLen])
 	aad[0] = firstByte
-	copy(aad[off:], packetNumber)
+	copy(aad[off:], packetNumber[:pnLen])
 
 	ciphertext := protected[pnLen:]
 	if len(ciphertext) < tagSize {
-		return "", false
+		return nil, false
 	}
-	plaintext, err := aead.Open(nil, nonce, ciphertext, aad)
+	plaintext, err := aead.Open(nil, nonce[:], ciphertext, aad)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
 
-	return parseCryptoFrames(plaintext)
+	return collectCryptoFrames(plaintext), true
+}
+
+// extractSNI decrypts a QUIC v1 or v2 Initial packet and returns the SNI hostname.
+func extractSNI(data []byte) (string, bool) {
+	frags, ok := decryptInitialCryptoFrames(data)
+	if !ok || len(frags) == 0 {
+		return "", false
+	}
+	if len(frags) == 1 && frags[0].offset == 0 {
+		return extractSNIFromClientHello(frags[0].data)
+	}
+	chunks := make(map[uint64][]byte, len(frags))
+	for _, f := range frags {
+		chunks[f.offset] = f.data
+	}
+	if assembled := reassembleCrypto(chunks); len(assembled) > 0 {
+		if sni, ok := extractSNIFromClientHello(assembled); ok && sni != "" {
+			return sni, true
+		}
+	}
+	for _, f := range frags {
+		if sni, ok := extractSNIFromClientHello(f.data); ok && sni != "" {
+			return sni, true
+		}
+	}
+	return "", false
 }
 
 func readVarint(buf []byte) (uint64, int) {
@@ -406,14 +745,12 @@ func readVarint(buf []byte) (uint64, int) {
 	return val, length
 }
 
-// HKDF-Extract with SHA-256 (RFC 5869)
 func hkdfExtract(salt, ikm []byte) []byte {
 	mac := hmac.New(sha256.New, salt)
 	mac.Write(ikm)
 	return mac.Sum(nil)
 }
 
-// HKDF-Expand (RFC 5869)
 func hkdfExpand(prk []byte, info []byte, length int) []byte {
 	var okm []byte
 	var prev []byte
@@ -429,7 +766,6 @@ func hkdfExpand(prk []byte, info []byte, length int) []byte {
 	return okm[:length]
 }
 
-// HKDF-Expand-Label (RFC 8446)
 func hkdfExpandLabel(secret []byte, label string, context []byte, length int) []byte {
 	qlabel := "tls13 " + label
 	lbl := make([]byte, 0, 2+1+len(qlabel)+1+len(context))
@@ -441,67 +777,64 @@ func hkdfExpandLabel(secret []byte, label string, context []byte, length int) []
 	return hkdfExpand(secret, lbl, length)
 }
 
-// parseCryptoFrames scans QUIC frames for a CRYPTO frame containing ClientHello.
-func parseCryptoFrames(plaintext []byte) (string, bool) {
+func collectCryptoFrames(plaintext []byte) []cryptoFragment {
+	var out []cryptoFragment
 	off := 0
 	for off < len(plaintext) {
-		if off >= len(plaintext) {
-			break
-		}
 		frameType := plaintext[off]
 		off++
 		switch frameType {
-		case 0x00:
+		case 0x00: // PADDING
 			for off < len(plaintext) && plaintext[off] == 0x00 {
 				off++
 			}
-		case 0x06:
-			_, n := readVarint(plaintext[off:])
+		case 0x01: // PING (no payload)
+			continue
+		case 0x06: // CRYPTO
+			cryptoOff, n := readVarint(plaintext[off:])
 			if n == 0 {
-				return "", false
+				return out
 			}
 			off += n
 			dataLen, n := readVarint(plaintext[off:])
-			if n == 0 || uint64(len(plaintext)-off) < dataLen {
-				return "", false
+			if n == 0 || uint64(len(plaintext)-off-n) < dataLen {
+				return out
 			}
 			off += n
-			data := plaintext[off : off+int(dataLen)]
-			sni, ok := extractSNIFromClientHello(data)
-			if ok && sni != "" {
-				return sni, true
-			}
+			chunk := make([]byte, dataLen)
+			copy(chunk, plaintext[off:off+int(dataLen)])
+			out = append(out, cryptoFragment{offset: cryptoOff, data: chunk})
 			off += int(dataLen)
-		case 0x01, 0x02, 0x03:
+		case 0x02, 0x03: // ACK / ACK_ECN
 			_, n := readVarint(plaintext[off:])
 			if n == 0 {
-				return "", false
+				return out
 			}
 			off += n
 			_, n = readVarint(plaintext[off:])
 			if n == 0 {
-				return "", false
+				return out
 			}
 			off += n
 			ackRangeCount, n := readVarint(plaintext[off:])
 			if n == 0 {
-				return "", false
+				return out
 			}
 			off += n
 			_, n = readVarint(plaintext[off:])
 			if n == 0 {
-				return "", false
+				return out
 			}
 			off += n
 			for i := uint64(0); i < ackRangeCount; i++ {
 				_, n = readVarint(plaintext[off:])
 				if n == 0 {
-					return "", false
+					return out
 				}
 				off += n
 				_, n = readVarint(plaintext[off:])
 				if n == 0 {
-					return "", false
+					return out
 				}
 				off += n
 			}
@@ -509,22 +842,22 @@ func parseCryptoFrames(plaintext []byte) (string, bool) {
 				for i := 0; i < 3; i++ {
 					_, n = readVarint(plaintext[off:])
 					if n == 0 {
-						return "", false
+						return out
 					}
 					off += n
 				}
 			}
 		default:
-			if frameType&0x08 != 0 {
+			if frameType&0x08 != 0 { // STREAM frame
 				_, n := readVarint(plaintext[off:])
 				if n == 0 {
-					return "", false
+					return out
 				}
 				off += n
 				if frameType&0x04 != 0 {
 					_, n = readVarint(plaintext[off:])
 					if n == 0 {
-						return "", false
+						return out
 					}
 					off += n
 				}
@@ -532,22 +865,22 @@ func parseCryptoFrames(plaintext []byte) (string, bool) {
 				if frameType&0x02 != 0 {
 					dataLen, n = readVarint(plaintext[off:])
 					if n == 0 {
-						return "", false
+						return out
 					}
 					off += n
 				} else {
 					dataLen = uint64(len(plaintext) - off)
 				}
 				if uint64(len(plaintext)-off) < dataLen {
-					return "", false
+					return out
 				}
 				off += int(dataLen)
 			} else {
-				return "", false
+				return out
 			}
 		}
 	}
-	return "", false
+	return out
 }
 
 // extractSNIFromClientHello parses a TLS ClientHello from either a TLS record
@@ -599,10 +932,13 @@ func extractSNIFromClientHello(data []byte) (string, bool) {
 	off += cmLen
 	extLen := binary.BigEndian.Uint16(hello[off : off+2])
 	off += 2
-	if len(hello) < off+int(extLen) {
-		return "", false
+	// Even if trailing extensions (like PQ key_share) are in a second packet,
+	// we can still scan whichever complete extensions are present!
+	extLimit := off + int(extLen)
+	if extLimit > len(hello) {
+		extLimit = len(hello)
 	}
-	extensions := hello[off : off+int(extLen)]
+	extensions := hello[off:extLimit]
 	eo := 0
 	for eo+4 <= len(extensions) {
 		extType := binary.BigEndian.Uint16(extensions[eo : eo+2])
@@ -620,10 +956,7 @@ func extractSNIFromClientHello(data []byte) (string, bool) {
 				return "", false
 			}
 			sniData := extData[2 : 2+sniListLen]
-			if len(sniData) < 3 {
-				return "", false
-			}
-			if sniData[0] != 0x00 {
+			if len(sniData) < 3 || sniData[0] != 0x00 {
 				return "", false
 			}
 			sniLen := binary.BigEndian.Uint16(sniData[1:3])
@@ -635,4 +968,132 @@ func extractSNIFromClientHello(data []byte) (string, bool) {
 		eo += 4 + int(extDataLen)
 	}
 	return "", false
+}
+
+func parseAllowPrefixes(raw string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(part); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func parseSelfIPSet(raw string) map[netip.Addr]struct{} {
+	out := map[netip.Addr]struct{}{}
+	for _, base := range []string{"127.0.0.1", "::1", "0.0.0.0", "::"} {
+		if a, err := netip.ParseAddr(base); err == nil {
+			out[a] = struct{}{}
+		}
+	}
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if a, err := netip.ParseAddr(part); err == nil {
+			out[a.Unmap()] = struct{}{}
+		}
+	}
+	return out
+}
+
+func notifyReady() error {
+	sock := os.Getenv("NOTIFY_SOCKET")
+	if sock == "" {
+		return nil
+	}
+	if strings.HasPrefix(sock, "@") {
+		sock = "\x00" + sock[1:]
+	}
+	conn, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: sock, Net: "unixgram"})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte("READY=1"))
+	return err
+}
+
+func main() {
+	flag.Parse()
+	if *debug {
+		log.SetFlags(log.LstdFlags | log.Lshortfile)
+	}
+
+	addr, err := net.ResolveUDPAddr("udp", *listenAddr)
+	if err != nil {
+		log.Fatalf("ResolveUDPAddr error: %v", err)
+	}
+	conn, err := net.ListenUDP("udp", addr)
+	if err != nil {
+		log.Fatalf("ListenUDP error: %v", err)
+	}
+	defer conn.Close()
+
+	// Size kernel UDP socket buffers for bursty QUIC downloads (best-effort).
+	_ = conn.SetReadBuffer(4 << 20)
+	_ = conn.SetWriteBuffer(4 << 20)
+
+	cidrRaw := *allowCIDR
+	if cidrRaw == "" {
+		cidrRaw = os.Getenv("QUIC_ALLOW_CIDR")
+	}
+	resRaw := *resolverAddr
+	if resRaw == "" {
+		resRaw = os.Getenv("QUIC_RESOLVER")
+	}
+	selfRaw := *selfIPsFlag
+	if selfRaw == "" {
+		selfRaw = os.Getenv("QUIC_SELF_IPS")
+	}
+
+	allow := parseAllowPrefixes(cidrRaw)
+	selfIPs := parseSelfIPSet(selfRaw)
+	dns := newDNSResolver(resRaw, selfIPs, *dnsTTL)
+	mgr := newSessionManager(conn, dns, allow, *maxSessions)
+
+	if err := notifyReady(); err != nil && *debug {
+		log.Printf("sd_notify warning: %v", err)
+	}
+	log.Printf("QUIC SNI Proxy listening on UDP %s (v1+v2, acl=%d, resolver=%s)",
+		*listenAddr, len(allow), resRaw)
+
+	buf := make([]byte, 65535)
+	for {
+		n, clientAddr, err := conn.ReadFromUDPAddrPort(buf)
+		if err != nil {
+			if !os.IsTimeout(err) {
+				log.Printf("ReadFromUDP error: %v", err)
+			}
+			continue
+		}
+		if !mgr.isAllowed(clientAddr) {
+			continue
+		}
+		// Zero-allocation hot path: lookup by value netip.AddrPort in sharded map,
+		// update coarse atomic timestamp, forward directly without goroutine spawn.
+		if sess := mgr.getSession(clientAddr); sess != nil {
+			sess.lastSeen.Store(mgr.nowUnix.Load())
+			if _, err := sess.backendConn.Write(buf[:n]); err != nil && *debug {
+				log.Printf("[%s] Write to backend error: %v", clientAddr, err)
+			}
+			continue
+		}
+		// Bounded setup worker pool (prevents goroutine bomb under UDP flood).
+		data := make([]byte, n)
+		copy(data, buf[:n])
+		select {
+		case mgr.setupCh <- setupJob{clientAddr: clientAddr, data: data}:
+		default:
+			if *debug {
+				log.Printf("[%s] setup queue full, drop", clientAddr)
+			}
+		}
+	}
 }
