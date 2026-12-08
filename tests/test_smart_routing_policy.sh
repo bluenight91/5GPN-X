@@ -39,7 +39,7 @@ assert any(g.get("name") == "EXITS" and g.get("type") == "select" for g in group
 exits_group = next(g for g in groups if g["name"] == "EXITS")
 assert "DIRECT" in exits_group["proxies"] and "SG" in exits_group["proxies"] and "us" in exits_group["proxies"]
 assert c["tun"]["device"] == "pgw-smart" and c["tun"]["auto-route"] is False
-assert c["tun"]["stack"] == "mixed" and c["tun"]["gso"] is True and c["tun"]["mtu"] == 9000
+assert c["tun"]["stack"] == "gvisor" and c["tun"]["gso"] is True and c["tun"]["mtu"] == 9000
 assert c["tcp-concurrent"] is True and c["unified-delay"] is True
 assert c["sniffer"]["enable"] and c["sniffer"]["override-destination"]
 assert "QUIC" in c["sniffer"]["sniff"], "QUIC sniffer must be enabled"

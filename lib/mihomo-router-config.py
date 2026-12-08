@@ -347,7 +347,7 @@ def main():
     config = {"mode": "rule", "log-level": "warning", "ipv6": False, "find-process-mode": "off",
               "tcp-concurrent": True, "unified-delay": True,
               "keep-alive-idle": 15, "keep-alive-interval": 15,
-              "tun": {"enable": True, "stack": os.environ.get("MIHOMO_STACK", "mixed"),
+              "tun": {"enable": True, "stack": os.environ.get("MIHOMO_STACK", "gvisor"),
                       "device": "pgw-smart", "auto-route": False, "auto-redirect": False,
                       "strict-route": False, "mtu": mtu,
                       "gso": True, "gso-max-size": 65536},

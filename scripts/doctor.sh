@@ -286,11 +286,11 @@ if [[ "$CURRENT" == "smart" ]]; then
             bad "路由表 100" "default not via pgw-smart"
         fi
         if [[ "$DEEP" -eq 1 ]]; then
-            code="$(curl -m 8 -s -o /dev/null -w '%{http_code}' --interface pgw-smart https://www.google.com 2>/dev/null || echo 000)"
-            if [[ "$code" != "000" ]]; then
+            code="$(curl -m 8 -s -o /dev/null -w '%{http_code}' --interface pgw-smart https://www.google.com 2>/dev/null || true)"
+            if [[ "$code" =~ ^[1-5][0-9]{2}$ ]]; then
                 ok "smart 出网" "HTTP ${code}"
             else
-                bad "smart 出网" "curl failed"
+                bad "smart 出网" "curl failed (HTTP ${code:-000})"
             fi
         fi
     else
@@ -363,16 +363,16 @@ if [[ "$DEEP" -eq 1 ]]; then
         fi
     fi
     # Domain DoH upstream wire-format probe (catches AGH ACL / path issues).
-    doh_url="$(grep -m1 -o 'https://[^ ]*' /etc/mosdns/.remote_dns 2>/dev/null || true)"
+    doh_url="$(grep -o 'https://[^ ]*' /etc/mosdns/.remote_dns 2>/dev/null | head -1 || true)"
     if [[ -n "$doh_url" ]]; then
         code="$(printf '\x00\x00\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01' \
             | curl -sm 8 -X POST "$doh_url" -H "content-type: application/dns-message" -H "accept: application/dns-message" \
-                  --data-binary @- -o /tmp/.doh-doctor.bin -w '%{http_code}' 2>/dev/null || echo 000)"
+                  --data-binary @- -o /tmp/.doh-doctor.bin -w '%{http_code}' 2>/dev/null || true)"
         rm -f /tmp/.doh-doctor.bin
         if [[ "$code" == "200" ]]; then
             ok "DoH 上游" "${doh_url} HTTP 200"
         else
-            note "DoH 上游" "${doh_url} HTTP ${code}"
+            note "DoH 上游" "${doh_url} HTTP ${code:-000}"
         fi
     fi
 fi
