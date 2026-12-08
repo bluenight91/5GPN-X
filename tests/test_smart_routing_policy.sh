@@ -84,6 +84,7 @@ fi
 [[ "${install_body}" == *'exit_reachable()'* && "${install_body}" == *'preflight_exit()'* ]] || fail "exit preflight missing"
 [[ "${install_body}" == *'install_mgmt_ctl()'* ]] || fail "install must define install_mgmt_ctl"
 [[ "${install_body}" == *'exec /opt/5gpn/install.sh'* ]] || fail "5gpn-ctl must wrap /opt/5gpn/install.sh"
+# shellcheck disable=SC2016
 [[ "${install_body}" != *'install -m 0755 "${SCRIPT_PATH}" "${BASE_DIR}/bin/5gpn-ctl"'* ]] \
     || fail "must not install a full install.sh copy as 5gpn-ctl"
 

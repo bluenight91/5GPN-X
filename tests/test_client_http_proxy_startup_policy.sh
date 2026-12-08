@@ -89,12 +89,12 @@ run_failure_case() {
         echo "${stage} failure did not disable/stop service" >&2
         exit 1
     }
-    [[ "$(grep -c '^firewall:' "$CALL_LOG")" -eq 2 ]] \
+    if ! { [[ "$(grep -c '^firewall:' "$CALL_LOG")" -eq 2 ]] \
         && grep -q '^firewall:marker-present$' "$CALL_LOG" \
-        && grep -q '^firewall:marker-absent$' "$CALL_LOG" || {
+        && grep -q '^firewall:marker-absent$' "$CALL_LOG"; }; then
         echo "${stage} failure did not re-sync firewall after marker removal" >&2
         exit 1
-    }
+    fi
 }
 
 run_failure_case start

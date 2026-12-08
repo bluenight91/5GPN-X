@@ -35,7 +35,7 @@ import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import unquote, urlparse
 
 TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
@@ -1557,10 +1557,10 @@ def _cert_expiry(path=DOT_CERT_PATH):
         return None, None
     raw = out.split("notAfter=", 1)[1].strip()
     try:
-        expires = datetime.strptime(raw, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+        expires = datetime.strptime(raw, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
     except ValueError:
         return None, None
-    days = (expires - datetime.now(timezone.utc)).days
+    days = (expires - datetime.now(UTC)).days
     return days, expires.strftime("%Y-%m-%d")
 
 
