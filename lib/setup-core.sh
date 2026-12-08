@@ -875,8 +875,7 @@ install_whatsapp_shim() {
             cp "${LIB_DIR}/wa-shim.go" "${SRC_DIR}/wa-shim.go"
             (
                 cd "${SRC_DIR}"
-                export PATH=$PATH:/usr/local/go/bin
-                go build -ldflags="-s -w" -o "${BASE_DIR}/bin/wa-shim" wa-shim.go
+                PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${BASE_DIR}/bin/wa-shim" wa-shim.go
             ) || warn "wa-shim.go build failed; falling back to wa-shim.py"
         fi
     fi
@@ -952,9 +951,10 @@ install_quic_proxy() {
         mkdir -p "${BASE_DIR}/bin"
         mkdir -p "${SRC_DIR}"
         cp "${LIB_DIR}/quic-proxy.go" "${SRC_DIR}/quic-proxy.go"
-        cd "${SRC_DIR}"
-        export PATH=$PATH:/usr/local/go/bin
-        go build -ldflags="-s -w" -o "${BASE_DIR}/bin/quic-proxy" quic-proxy.go
+        (
+            cd "${SRC_DIR}"
+            PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${BASE_DIR}/bin/quic-proxy" quic-proxy.go
+        )
     else
         info "quic-proxy already compiled"
     fi

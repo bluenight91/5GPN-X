@@ -360,6 +360,7 @@ do_update() {
         esac
     fi
 
+    # shellcheck disable=SC2329
     _pgw_update_rollback() {
         local rc=$?
         trap - ERR

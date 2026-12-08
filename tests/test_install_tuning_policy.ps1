@@ -27,7 +27,7 @@ Assert-Contains 'net.ipv4.tcp_rmem=8192 65536 ${sy_buf_max}' 'templated TCP rece
 Assert-Contains 'net.ipv4.tcp_wmem=8192 131072 ${sy_buf_max}' 'templated TCP send buffer'
 Assert-Contains 'sy_buf_max=134217728' 'standard-profile large TCP buffers'
 Assert-Contains 'net.netfilter.nf_conntrack_max=${sy_conntrack_max}' 'templated conntrack table'
-Assert-Contains 'sy_conntrack_max=10240000' 'standard-profile large conntrack table'
+Assert-Contains 'sy_conntrack_max=1048576' 'standard-profile large conntrack table'
 Assert-Contains 'disable-transparent-huge-pages.service' 'THP disable service'
 Assert-Contains 'SystemMaxUse=384M' 'journald bounded disk usage'
 

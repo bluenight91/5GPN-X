@@ -14,8 +14,7 @@ install_client_socks_binary() {
         cp "${LIB_DIR}/client-socks.go" "${SRC_DIR}/client-socks.go"
         (
             cd "${SRC_DIR}"
-            export PATH=$PATH:/usr/local/go/bin
-            go build -ldflags="-s -w" -o "${CLIENT_SOCKS_BIN}" client-socks.go
+            PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${CLIENT_SOCKS_BIN}" client-socks.go
         )
     fi
     chmod 0755 "${CLIENT_SOCKS_BIN}"
@@ -53,8 +52,10 @@ client_socks_ensure_creds() {
     echo "$port" > "${CLIENT_SOCKS_PORT_FILE}"
     cidr="$(cat /etc/mosdns/.client_cidr 2>/dev/null || echo '172.22.0.0/16')"
     if [[ -f "${CLIENT_SOCKS_ENV}" ]]; then
+        set -a
         # shellcheck disable=SC1090
-        set -a; source "${CLIENT_SOCKS_ENV}"; set +a
+        source "${CLIENT_SOCKS_ENV}"
+        set +a
     fi
     user="${SOCKS_USER:-${CLIENT_SOCKS_USER_DEFAULT}}"
     pass="${SOCKS_PASS:-}"
@@ -79,8 +80,10 @@ enable_client_socks() {
     check_root
     install_client_socks_binary
     client_socks_ensure_creds
+    set -a
     # shellcheck disable=SC1090
-    set -a; source "${CLIENT_SOCKS_ENV}"; set +a
+    source "${CLIENT_SOCKS_ENV}"
+    set +a
     : > "${CLIENT_SOCKS_ENABLED}"
     chmod 644 "${CLIENT_SOCKS_ENABLED}"
     if declare -F firewall_socks_sync >/dev/null 2>&1; then
@@ -162,8 +165,7 @@ install_client_http_proxy_binary() {
         cp "${LIB_DIR}/client-http-proxy.go" "${SRC_DIR}/client-http-proxy.go"
         (
             cd "${SRC_DIR}"
-            export PATH=$PATH:/usr/local/go/bin
-            go build -ldflags="-s -w" -o "${CLIENT_HTTP_PROXY_BIN}" client-http-proxy.go
+            PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${CLIENT_HTTP_PROXY_BIN}" client-http-proxy.go
         )
     fi
     # Credential writers use umask 077 and shell functions inherit it.  Keep
@@ -203,8 +205,10 @@ client_http_proxy_ensure_creds() {
     echo "$port" > "${CLIENT_HTTP_PROXY_PORT_FILE}"
     cidr="$(cat /etc/mosdns/.client_cidr 2>/dev/null || echo '172.22.0.0/16')"
     if [[ -f "${CLIENT_HTTP_PROXY_ENV}" ]]; then
+        set -a
         # shellcheck disable=SC1090
-        set -a; source "${CLIENT_HTTP_PROXY_ENV}"; set +a
+        source "${CLIENT_HTTP_PROXY_ENV}"
+        set +a
     fi
     user="${HTTP_PROXY_USER:-${CLIENT_HTTP_PROXY_USER_DEFAULT}}"
     pass="${HTTP_PROXY_PASS:-}"
@@ -233,8 +237,10 @@ enable_client_http_proxy() {
     check_root
     install_client_http_proxy_binary
     client_http_proxy_ensure_creds
+    set -a
     # shellcheck disable=SC1090
-    set -a; source "${CLIENT_HTTP_PROXY_ENV}"; set +a
+    source "${CLIENT_HTTP_PROXY_ENV}"
+    set +a
     : > "${CLIENT_HTTP_PROXY_ENABLED}"
     chmod 644 "${CLIENT_HTTP_PROXY_ENABLED}"
     if declare -F firewall_http_proxy_sync >/dev/null 2>&1; then
@@ -403,8 +409,7 @@ install_client_mtproto_binary() {
         cp "${LIB_DIR}/client-mtproto.go" "${SRC_DIR}/client-mtproto.go"
         (
             cd "${SRC_DIR}"
-            export PATH=$PATH:/usr/local/go/bin
-            go build -ldflags="-s -w" -o "${CLIENT_MTPROTO_BIN}" client-mtproto.go
+            PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${CLIENT_MTPROTO_BIN}" client-mtproto.go
         ) || { err "client-mtproto 编译失败"; return 1; }
     fi
     [[ -x "${CLIENT_MTPROTO_BIN}" ]] || { err "client-mtproto 二进制不存在: ${CLIENT_MTPROTO_BIN}"; return 1; }
@@ -475,8 +480,10 @@ client_mtproto_ensure_creds() {
     backend="${CLIENT_MTPROTO_BACKEND_DEFAULT}"
     secret=""
     if [[ -f "${CLIENT_MTPROTO_ENV}" ]]; then
+        set -a
         # shellcheck disable=SC1090
-        set -a; source "${CLIENT_MTPROTO_ENV}"; set +a
+        source "${CLIENT_MTPROTO_ENV}"
+        set +a
         raw="${MTPROTO_SECRET:-}"
         backend="${MTPROTO_BACKEND:-$backend}"
         if [[ -n "$raw" ]]; then
@@ -512,8 +519,10 @@ enable_client_mtproto() {
     check_root
     install_client_mtproto_binary || return 1
     client_mtproto_ensure_creds || return 1
+    set -a
     # shellcheck disable=SC1090
-    set -a; source "${CLIENT_MTPROTO_ENV}"; set +a
+    source "${CLIENT_MTPROTO_ENV}"
+    set +a
     : > "${CLIENT_MTPROTO_ENABLED}"
     chmod 644 "${CLIENT_MTPROTO_ENABLED}"
     if declare -F firewall_mtproto_sync >/dev/null 2>&1; then
@@ -672,8 +681,7 @@ install_clash_remote_binary() {
         cp "${LIB_DIR}/clash-remote.go" "${SRC_DIR}/clash-remote.go"
         (
             cd "${SRC_DIR}"
-            export PATH=$PATH:/usr/local/go/bin
-            go build -ldflags="-s -w" -o "${CLASH_REMOTE_BIN}" clash-remote.go
+            PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${CLASH_REMOTE_BIN}" clash-remote.go
         ) || { err "clash-remote 编译失败"; return 1; }
     fi
     [[ -x "${CLASH_REMOTE_BIN}" ]] || { err "clash-remote 二进制不存在: ${CLASH_REMOTE_BIN}"; return 1; }
@@ -712,8 +720,10 @@ clash_remote_ensure_creds() {
     [[ "$port" =~ ^[0-9]+$ ]] || port="${CLASH_REMOTE_PORT_DEFAULT}"
     echo "$port" > "${CLASH_REMOTE_PORT_FILE}"
     if [[ -f "${CLASH_REMOTE_ENV}" ]]; then
+        set -a
         # shellcheck disable=SC1090
-        set -a; source "${CLASH_REMOTE_ENV}"; set +a
+        source "${CLASH_REMOTE_ENV}"
+        set +a
     fi
     secret="${CLASH_REMOTE_SECRET:-}"
     if [[ -z "$secret" ]]; then
@@ -748,8 +758,10 @@ enable_clash_remote() {
     install_clash_remote_binary || return 1
     clash_remote_ensure_creds
     local cert key
+    set -a
     # shellcheck disable=SC1090
-    set -a; source "${CLASH_REMOTE_ENV}"; set +a
+    source "${CLASH_REMOTE_ENV}"
+    set +a
     cert="${CLASH_REMOTE_TLS_CERT}"
     key="${CLASH_REMOTE_TLS_KEY}"
     [[ -f "$cert" && -f "$key" ]] || {
@@ -836,8 +848,10 @@ reset_clash_remote_secret() {
     echo "$port" > "${CLASH_REMOTE_PORT_FILE}"
     extra=""
     if [[ -f "${CLASH_REMOTE_ENV}" ]]; then
+        set -a
         # shellcheck disable=SC1090
-        set -a; source "${CLASH_REMOTE_ENV}"; set +a
+        source "${CLASH_REMOTE_ENV}"
+        set +a
         extra="${CLASH_REMOTE_EXTRA_CIDR:-}"
     fi
     extra="$(clash_remote_normalize_extra_cidr "$extra" 2>/dev/null || echo "")"
@@ -885,8 +899,10 @@ set_clash_remote_extra_cidr() {
     fi
     install_clash_remote_binary || return 1
     clash_remote_ensure_creds
+    set -a
     # shellcheck disable=SC1090
-    set -a; source "${CLASH_REMOTE_ENV}"; set +a
+    source "${CLASH_REMOTE_ENV}"
+    set +a
     local allow port secret cert key backend
     allow="$(clash_remote_merge_allow_cidr "$extra")"
     port="${CLASH_REMOTE_PORT}"
