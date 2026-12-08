@@ -17,7 +17,7 @@ python3 - "$out" <<'PY'
 import json, sys
 c = json.loads(sys.argv[1])
 assert c["tun"]["enable"] and c["tun"]["device"] == "pgw-us"
-assert c["tun"]["stack"] == "gvisor"
+assert c["tun"]["stack"] == "mixed" and c["tun"]["gso"] is True and c["tun"]["mtu"] == 9000
 assert c["tun"]["auto-route"] is False and c["tun"]["auto-redirect"] is False
 p = c["proxies"][0]
 assert p["type"] == "socks5" and p["username"] == "u" and p["password"] == "p"

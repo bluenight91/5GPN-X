@@ -1425,7 +1425,7 @@ function stopAuto(){
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
 }
 function fmtBps(bytes){ const b=(bytes||0)*8; return b>=1e6?(b/1e6).toFixed(1)+" Mbps":b>=1e3?(b/1e3).toFixed(0)+" Kbps":b.toFixed(0)+" bps"; }
-async function loadLive(){ try{ const d=await api("/api/live");
+async function loadLive(){ if(document.hidden) return; try{ const d=await api("/api/live");
   $("live").innerHTML = `<span>↓ <b>${fmtBps(d.server.rx)}</b></span><span>↑ <b>${fmtBps(d.server.tx)}</b></span>`+
     `<span>🔗 连接 <b>${d.conns}</b></span>`+
     Object.entries(d.exits||{}).filter(([k,v])=>v.rx+v.tx>0).map(([k,v])=>`<span class="muted small">${esc(k)} ↓${fmtBps(v.rx)} ↑${fmtBps(v.tx)}</span>`).join("");
@@ -1439,8 +1439,9 @@ function toggleAuto(){
   const on=$("autoref").checked; localStorage.setItem("pgw_auto", on?"1":"0");
   if(liveTimer){clearInterval(liveTimer);liveTimer=null;} if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
   if(on){ loadLive(); liveTimer=setInterval(loadLive,2000);
-    autoTimer=setInterval(()=>{ loadStatus(); loadTraffic(); loadLatency(); loadMihomoOverview(); },20000); }
+    autoTimer=setInterval(()=>{ if(document.hidden) return; loadStatus(); loadTraffic(); loadLatency(); loadMihomoOverview(); },20000); }
 }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden && $("autoref")?.checked && BASE){ loadLive(); } });
 
 /* ---- route tester + one-click proxy a domain ---- */
 async function routeTest(){

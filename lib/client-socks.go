@@ -21,16 +21,28 @@ import (
 
 var (
 	listenAddr = flag.String("l", "0.0.0.0:38443", "listen address")
-	username   = flag.String("u", "", "SOCKS5 username (required)")
-	password   = flag.String("P", "", "SOCKS5 password (required)")
+	username   = flag.String("u", "", "SOCKS5 username (or SOCKS_USER env)")
+	password   = flag.String("P", "", "SOCKS5 password (or SOCKS_PASS env)")
 	allowCIDR  = flag.String("a", "172.22.0.0/16", "comma-separated allowed client CIDRs")
 	quiet      = flag.Bool("q", false, "quiet logging")
+
+	authUser string
+	authPass string
+	dialer   = &net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}
 )
 
 func main() {
 	flag.Parse()
-	if *username == "" || *password == "" {
-		fmt.Fprintln(os.Stderr, "client-socks: -u and -P are required")
+	authUser = *username
+	if authUser == "" {
+		authUser = os.Getenv("SOCKS_USER")
+	}
+	authPass = *password
+	if authPass == "" {
+		authPass = os.Getenv("SOCKS_PASS")
+	}
+	if authUser == "" || authPass == "" {
+		fmt.Fprintln(os.Stderr, "client-socks: -u/SOCKS_USER and -P/SOCKS_PASS are required")
 		os.Exit(2)
 	}
 	nets, err := parseCIDRs(*allowCIDR)
@@ -42,6 +54,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
+	if err := notifyReady(); err != nil {
+		_ = ln.Close()
+		log.Fatalf("systemd readiness notification: %v", err)
+	}
 	if !*quiet {
 		log.Printf("SOCKS5 listening on %s (ACL %s)", *listenAddr, *allowCIDR)
 	}
@@ -52,6 +68,23 @@ func main() {
 		}
 		go handle(c, nets)
 	}
+}
+
+func notifyReady() error {
+	sock := os.Getenv("NOTIFY_SOCKET")
+	if sock == "" {
+		return nil
+	}
+	if strings.HasPrefix(sock, "@") {
+		sock = "\x00" + sock[1:]
+	}
+	conn, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: sock, Net: "unixgram"})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte("READY=1"))
+	return err
 }
 
 func parseCIDRs(s string) ([]*net.IPNet, error) {
@@ -165,7 +198,7 @@ func handle(c net.Conn, nets []*net.IPNet) {
 		}
 	}
 	pass := string(buf[2+ulen+1 : need])
-	if !ctEq(user, *username) || !ctEq(pass, *password) {
+	if !ctEq(user, authUser) || !ctEq(pass, authPass) {
 		_, _ = c.Write([]byte{0x01, 0x01})
 		if !*quiet {
 			log.Printf("auth fail from %v", c.RemoteAddr())
@@ -176,12 +209,13 @@ func handle(c net.Conn, nets []*net.IPNet) {
 		return
 	}
 
-	// CONNECT request
+	// Request: CONNECT (0x01) or UDP ASSOCIATE (0x03)
 	n, err = io.ReadAtLeast(c, buf, 4)
-	if err != nil || buf[0] != 0x05 || buf[1] != 0x01 {
+	if err != nil || buf[0] != 0x05 || (buf[1] != 0x01 && buf[1] != 0x03) {
 		reply(c, 0x07, nil)
 		return
 	}
+	cmd := buf[1]
 	var host string
 	var port uint16
 	switch buf[3] {
@@ -225,8 +259,16 @@ func handle(c net.Conn, nets []*net.IPNet) {
 	}
 
 	_ = c.SetDeadline(time.Time{}) // clear handshake deadline
+	if tc, ok := c.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
+	if cmd == 0x03 {
+		handleUDPAssociate(c, raddr.IP)
+		return
+	}
 	target := net.JoinHostPort(host, fmt.Sprintf("%d", port))
-	up, err := net.DialTimeout("tcp", target, 15*time.Second)
+	up, err := dialer.Dial("tcp", target)
 	if err != nil {
 		reply(c, 0x05, nil)
 		if !*quiet {
@@ -235,6 +277,10 @@ func handle(c net.Conn, nets []*net.IPNet) {
 		return
 	}
 	defer up.Close()
+	if tc, ok := up.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
 	reply(c, 0x00, up.LocalAddr())
 	if !*quiet {
 		log.Printf("%v -> %s", c.RemoteAddr(), target)
@@ -243,11 +289,127 @@ func handle(c net.Conn, nets []*net.IPNet) {
 	go proxyCopy(up, c, errc)
 	go proxyCopy(c, up, errc)
 	<-errc
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-errc:
+	case <-timer.C:
+		_ = c.SetDeadline(time.Now())
+		_ = up.SetDeadline(time.Now())
+		<-errc
+	}
 }
 
 func proxyCopy(dst, src net.Conn, done chan struct{}) {
 	_, _ = io.Copy(dst, src)
+	if tc, ok := dst.(*net.TCPConn); ok {
+		_ = tc.CloseWrite()
+	}
 	done <- struct{}{}
+}
+
+// handleUDPAssociate implements RFC 1928 UDP ASSOCIATE bounded to the TCP control
+// connection lifetime and restricted to the authenticated client IP.
+func handleUDPAssociate(ctrl net.Conn, clientIP net.IP) {
+	udpLn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		reply(ctrl, 0x01, nil)
+		return
+	}
+	defer udpLn.Close()
+	// Advertise the server's local IP from the TCP control socket with the UDP port.
+	bindIP := net.IPv4zero
+	if la, ok := ctrl.LocalAddr().(*net.TCPAddr); ok && la.IP != nil {
+		if ip4 := la.IP.To4(); ip4 != nil {
+			bindIP = ip4
+		}
+	}
+	udpPort := udpLn.LocalAddr().(*net.UDPAddr).Port
+	reply(ctrl, 0x00, &net.TCPAddr{IP: bindIP, Port: udpPort})
+
+	// Close UDP relay when the TCP control connection closes.
+	go func() {
+		_, _ = io.Copy(io.Discard, ctrl)
+		_ = udpLn.Close()
+	}()
+
+	var peerAddr *net.UDPAddr
+	remoteConn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		return
+	}
+	defer remoteConn.Close()
+
+	go func() {
+		rbuf := make([]byte, 4096)
+		hdr := make([]byte, 10+4096)
+		for {
+			n, from, err := remoteConn.ReadFromUDP(rbuf)
+			if err != nil {
+				return
+			}
+			pa := peerAddr
+			if pa == nil {
+				continue
+			}
+			ip4 := from.IP.To4()
+			if ip4 == nil {
+				continue
+			}
+			hdr[0], hdr[1], hdr[2], hdr[3] = 0, 0, 0, 0x01
+			copy(hdr[4:8], ip4)
+			binary.BigEndian.PutUint16(hdr[8:10], uint16(from.Port))
+			copy(hdr[10:], rbuf[:n])
+			_, _ = udpLn.WriteToUDP(hdr[:10+n], pa)
+		}
+	}()
+
+	buf := make([]byte, 4096)
+	for {
+		n, from, err := udpLn.ReadFromUDP(buf)
+		if err != nil {
+			return
+		}
+		if !from.IP.Equal(clientIP) {
+			continue
+		}
+		peerAddr = from
+		if n < 10 || buf[2] != 0x00 { // reject fragmented SOCKS UDP
+			continue
+		}
+		var dstIP net.IP
+		var dstPort uint16
+		var payload []byte
+		switch buf[3] {
+		case 0x01: // IPv4
+			dstIP = net.IP(buf[4:8])
+			dstPort = binary.BigEndian.Uint16(buf[8:10])
+			payload = buf[10:n]
+		case 0x03: // domain
+			dlen := int(buf[4])
+			if n < 5+dlen+2 {
+				continue
+			}
+			ips, err := net.LookupIP(string(buf[5 : 5+dlen]))
+			if err != nil {
+				continue
+			}
+			for _, ip := range ips {
+				if ip4 := ip.To4(); ip4 != nil {
+					dstIP = ip4
+					break
+				}
+			}
+			if dstIP == nil {
+				continue
+			}
+			dstPort = binary.BigEndian.Uint16(buf[5+dlen : 5+dlen+2])
+			payload = buf[5+dlen+2 : n]
+		default:
+			continue
+		}
+		_, _ = remoteConn.WriteToUDP(payload, &net.UDPAddr{IP: dstIP, Port: int(dstPort)})
+	}
 }
 
 func reply(c net.Conn, rep byte, bind net.Addr) {

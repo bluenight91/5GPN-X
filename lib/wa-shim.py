@@ -35,6 +35,7 @@ WA_PREFIXES = (b"ED", b"WA")
 KNOWN = (bytes.fromhex("45440001"), bytes.fromhex("57410603"))
 ACTIVE = 0
 _CACHE = ([], 0.0)
+_DNS_LOCK = None
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s wa-shim %(message)s")
 LOG = logging.getLogger("wa-shim")
@@ -128,7 +129,7 @@ def query_a(host, resolver):
 
 
 async def resolve_edge():
-    global _CACHE
+    global _CACHE, _DNS_LOCK
     try:
         ipaddress.ip_address(WA_HOST)
         return [] if WA_HOST in SELF_IPS else [WA_HOST]
@@ -136,22 +137,27 @@ async def resolve_edge():
         pass
     if _CACHE[0] and time.time() - _CACHE[1] < DNS_TTL:
         return _CACHE[0]
-    loop = asyncio.get_running_loop()
-    addresses = []
-    for resolver in RESOLVERS:
-        addresses = await loop.run_in_executor(None, query_a, WA_HOST, resolver)
-        if addresses:
-            break
-    clean = []
-    for address in addresses:
-        try:
-            parsed = ipaddress.ip_address(address)
-        except ValueError:
-            continue
-        if address not in SELF_IPS and parsed.is_global:
-            clean.append(address)
-    _CACHE = (clean, time.time())
-    return clean
+    if _DNS_LOCK is None:
+        _DNS_LOCK = asyncio.Lock()
+    async with _DNS_LOCK:
+        if _CACHE[0] and time.time() - _CACHE[1] < DNS_TTL:
+            return _CACHE[0]
+        loop = asyncio.get_running_loop()
+        addresses = []
+        for resolver in RESOLVERS:
+            addresses = await loop.run_in_executor(None, query_a, WA_HOST, resolver)
+            if addresses:
+                break
+        clean = []
+        for address in addresses:
+            try:
+                parsed = ipaddress.ip_address(address)
+            except ValueError:
+                continue
+            if address not in SELF_IPS and parsed.is_global:
+                clean.append(address)
+        _CACHE = (clean, time.time())
+        return clean
 
 
 async def peek(reader):
@@ -165,7 +171,7 @@ async def peek(reader):
             break
         try:
             chunk = await asyncio.wait_for(reader.read(8 - len(data)), remaining)
-        except (asyncio.TimeoutError, OSError):
+        except (TimeoutError, OSError):
             break
         if not chunk:
             break
@@ -198,7 +204,7 @@ async def relay(client_reader, client_writer, host, port, first):
         await asyncio.gather(pipe(client_reader, upstream_writer), pipe(upstream_reader, client_writer))
         upstream_writer.close()
         return True
-    except (OSError, asyncio.TimeoutError):
+    except (OSError, TimeoutError):
         return False
 
 
@@ -215,10 +221,11 @@ async def handle(reader, writer):
         if route == "whatsapp" and source_allowed(source):
             addresses = await resolve_edge()
             if addresses:
-                LOG.debug("WhatsApp %s src=%s -> %s", version, source, addresses[0])
-                if await relay(reader, writer, addresses[0], WA_PORT, first):
-                    writer.close()
-                    return
+                for addr in addresses:
+                    LOG.debug("WhatsApp %s src=%s -> %s", version, source, addr)
+                    if await relay(reader, writer, addr, WA_PORT, first):
+                        writer.close()
+                        return
                 LOG.warning("WhatsApp edge unavailable; failing open to backend for src=%s", source)
         await relay(reader, writer, BACKEND_HOST, BACKEND_PORT, first)
     finally:

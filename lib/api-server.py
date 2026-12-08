@@ -21,6 +21,7 @@ Env (systemd EnvironmentFile):
 """
 import base64
 import calendar
+import gzip
 import hmac
 import io
 import ipaddress
@@ -423,21 +424,35 @@ def ws_relay(client_sock, sub, client_headers):
             pass
 
 
+_mihomo_meta_lock = threading.Lock()
+_mihomo_mem_cache = {}   # clash_addr -> (monotonic ts, mem_dict)
+_mihomo_ver_cache = {}   # clash_addr -> (monotonic ts, ver_dict)
+_MIHOMO_MEM_TTL = 5.0
+_MIHOMO_VER_TTL = 300.0
+
+
 def mihomo_overview():
     secret = clash_secret()
     if not secret:
         return None, "mihomo API 未配置（缺少 secret，运行 install.sh --setup-api）"
+    addr = CLASH_ADDR
+
     def get(p):
-        req = urllib.request.Request(f"http://{CLASH_ADDR}{p}")
+        req = urllib.request.Request(f"http://{addr}{p}")
         req.add_header("Authorization", "Bearer " + secret)
         with urllib.request.urlopen(req, timeout=8) as r:
             return json.loads(r.read().decode())
 
     def get_memory():
+        now = time.monotonic()
+        with _mihomo_meta_lock:
+            hit = _mihomo_mem_cache.get(addr)
+            if hit and now - hit[0] < _MIHOMO_MEM_TTL:
+                return hit[1]
         # mihomo's /memory is an INFINITE one-object-per-second stream (plain
         # HTTP included), and its first object is always inuse=0 by design.
         # Reading to EOF would hang forever — take the first two lines instead.
-        req = urllib.request.Request(f"http://{CLASH_ADDR}/memory")
+        req = urllib.request.Request(f"http://{addr}/memory")
         req.add_header("Authorization", "Bearer " + secret)
         with urllib.request.urlopen(req, timeout=6) as r:
             first = json.loads((r.readline() or b"{}").decode() or "{}")
@@ -445,14 +460,47 @@ def mihomo_overview():
                 second = json.loads((r.readline() or b"{}").decode() or "{}")
             except Exception:  # noqa: BLE001
                 second = {}
-            return second if second.get("inuse") else first
+            val = second if second.get("inuse") else first
+        with _mihomo_meta_lock:
+            _mihomo_mem_cache[addr] = (time.monotonic(), val)
+        return val
 
-    try:
-        conns = get("/connections")
-        mem = get_memory()
-        ver = get("/version")
-    except Exception as e:  # noqa: BLE001
-        return None, f"mihomo 不可达（smart 出口未启用？）: {e}"
+    def get_version():
+        now = time.monotonic()
+        with _mihomo_meta_lock:
+            hit = _mihomo_ver_cache.get(addr)
+            if hit and now - hit[0] < _MIHOMO_VER_TTL:
+                return hit[1]
+        val = get("/version")
+        with _mihomo_meta_lock:
+            _mihomo_ver_cache[addr] = (time.monotonic(), val)
+        return val
+
+    # Fetch /connections, /memory, and /version concurrently on cache miss.
+    results = {}
+    errors = []
+
+    def fetch(key, fn):
+        try:
+            results[key] = fn()
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [
+        threading.Thread(target=fetch, args=("conns", lambda: get("/connections"))),
+        threading.Thread(target=fetch, args=("mem", get_memory)),
+        threading.Thread(target=fetch, args=("ver", get_version)),
+    ]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join(timeout=10)
+    if errors or "conns" not in results:
+        err = errors[0] if errors else TimeoutError("timeout")
+        return None, f"mihomo 不可达（smart 出口未启用？）: {err}"
+    conns = results["conns"]
+    mem = results.get("mem") or {}
+    ver = results.get("ver") or {}
     cl = conns.get("connections") or []
     top = {}
     for c in cl:
@@ -564,13 +612,23 @@ def list_exits():
             continue
         t = read_file(EXITS_DIR + f"/{n}.type").strip() or "wireguard"
         server = ""
-        try:
-            with open(EXITS_DIR + f"/{n}.json") as f:
-                o = json.load(f)["outbounds"][0]
-            if o.get("server"):
-                server = f"{o['server']}:{o.get('server_port', '')}"
-        except Exception:  # noqa: BLE001, S110
-            pass
+        if t == "wireguard":
+            m = re.search(r"(?im)^\s*Endpoint\s*=\s*(\S+)\s*$", read_file(WG_DIR + f"/pgw-{n}.conf"))
+            if m:
+                server = m.group(1)
+        else:
+            # Mihomo exits store JSON-formatted YAML in <name>.yaml; keep legacy
+            # sing-box <name>.json fallback for pre-migration hosts.
+            for fname, key, pkey in ((f"/{n}.yaml", "proxies", "port"),
+                                     (f"/{n}.json", "outbounds", "server_port")):
+                try:
+                    with open(EXITS_DIR + fname, encoding="utf-8") as f:
+                        o = json.load(f)[key][0]
+                    if o.get("server"):
+                        server = f"{o['server']}:{o.get(pkey, '')}"
+                        break
+                except Exception:  # noqa: BLE001, S112
+                    continue
         out.append({"name": n, "type": t, "server": server, "active": n == cur})
     return out, cur
 
@@ -733,9 +791,22 @@ def tracked(dev, primary):
     return m
 
 
+_traffic_mem_cache = {"path": None, "mtime": None, "data": None}
+
+
 def _load_traffic():
     try:
-        return json.load(open(TRAFFIC_FILE))
+        st = os.stat(TRAFFIC_FILE)
+        if (_traffic_mem_cache["path"] == TRAFFIC_FILE
+                and _traffic_mem_cache["mtime"] == st.st_mtime_ns
+                and _traffic_mem_cache["data"] is not None):
+            return _traffic_mem_cache["data"]
+        with open(TRAFFIC_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        _traffic_mem_cache["path"] = TRAFFIC_FILE
+        _traffic_mem_cache["mtime"] = st.st_mtime_ns
+        _traffic_mem_cache["data"] = data
+        return data
     except Exception:  # noqa: BLE001
         return {"interval_sec": TRAFFIC_INTERVAL, "raw": {}, "raw_ts": 0, "points": []}
 
@@ -743,9 +814,12 @@ def _load_traffic():
 def _save_traffic(data):
     try:
         tmp = TRAFFIC_FILE + ".tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
         os.replace(tmp, TRAFFIC_FILE)
+        _traffic_mem_cache["path"] = TRAFFIC_FILE
+        _traffic_mem_cache["mtime"] = os.stat(TRAFFIC_FILE).st_mtime_ns
+        _traffic_mem_cache["data"] = data
     except Exception:  # noqa: BLE001, S110
         pass
 
@@ -1042,9 +1116,22 @@ def all_latency():
     return res
 
 
+_latency_mem_cache = {"path": None, "mtime": None, "data": None}
+
+
 def _load_latency():
     try:
-        return json.load(open(LATENCY_FILE))
+        st = os.stat(LATENCY_FILE)
+        if (_latency_mem_cache["path"] == LATENCY_FILE
+                and _latency_mem_cache["mtime"] == st.st_mtime_ns
+                and _latency_mem_cache["data"] is not None):
+            return _latency_mem_cache["data"]
+        with open(LATENCY_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        _latency_mem_cache["path"] = LATENCY_FILE
+        _latency_mem_cache["mtime"] = st.st_mtime_ns
+        _latency_mem_cache["data"] = data
+        return data
     except Exception:  # noqa: BLE001
         return {"interval_sec": LATENCY_INTERVAL, "points": []}
 
@@ -1052,9 +1139,12 @@ def _load_latency():
 def _save_latency(data):
     try:
         tmp = LATENCY_FILE + ".tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
         os.replace(tmp, LATENCY_FILE)
+        _latency_mem_cache["path"] = LATENCY_FILE
+        _latency_mem_cache["mtime"] = os.stat(LATENCY_FILE).st_mtime_ns
+        _latency_mem_cache["data"] = data
     except Exception:  # noqa: BLE001, S110
         pass
 
@@ -1099,7 +1189,8 @@ AI_SYS = (
 
 def _ai_config():
     try:
-        return json.load(open(AI_CONF))
+        with open(AI_CONF, encoding="utf-8") as f:
+            return json.load(f)
     except Exception:  # noqa: BLE001
         return {}
 
@@ -1222,6 +1313,29 @@ _conn_lock = threading.Lock()
 _conn_cache = {"t": 0.0, "conns": 0}
 
 
+def _count_established_tcp():
+    """Count ESTABLISHED TCP sockets without spawning a subprocess on Linux."""
+    found_proc = False
+    total = 0
+    for path in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            with open(path, encoding="ascii") as f:
+                found_proc = True
+                next(f, None)
+                for line in f:
+                    parts = line.split()
+                    if len(parts) >= 4 and parts[3] == "01":
+                        total += 1
+        except OSError:
+            continue
+    if found_proc:
+        return total
+    ok, out = run(["ss", "-tnH", "state", "established"], timeout=4)
+    if ok:
+        return len([x for x in out.splitlines() if x.strip()])
+    return None
+
+
 def live_stats():
     primary = primary_iface()
     dev = read_net_dev()
@@ -1249,9 +1363,9 @@ def live_stats():
     with _conn_lock:
         conns = _conn_cache["conns"]
         if now - _conn_cache["t"] >= 5.0:
-            ok, out = run(["ss", "-tnH", "state", "established"], timeout=4)
-            if ok:
-                conns = len([x for x in out.splitlines() if x.strip()])
+            counted = _count_established_tcp()
+            if counted is not None:
+                conns = counted
             _conn_cache["t"] = now
             _conn_cache["conns"] = conns
     return {"server": {"rx": srx, "tx": stx}, "exits": exits, "conns": conns}
@@ -1643,11 +1757,43 @@ def webui_index_path():
     return full if os.path.isfile(full) else None
 
 
+def _batch_services_active(units):
+    """Query all systemd units in ONE subprocess call instead of N sequential forks."""
+    if not units:
+        return {}
+    try:
+        p = subprocess.run(["systemctl", "is-active", *units],
+                           capture_output=True, text=True, timeout=5, check=False)
+        lines = (p.stdout or "").splitlines()
+        if len(lines) == len(units):
+            return {u: (st.strip() == "active") for u, st in zip(units, lines)}
+    except Exception:  # noqa: BLE001, S110
+        pass
+    return {s: run(["systemctl", "is-active", s], timeout=5)[0] for s in units}
+
+
+COMPRESSIBLE_TYPES = ("application/json", "text/", "image/svg+xml", "application/manifest+json")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "pgw-api"
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):  # keep the journal quiet — request lines may carry ?token= credentials
         pass
+
+    def _maybe_gzip(self, data, ctype):
+        if len(data) < 1024:
+            return data, False
+        if not any(ctype.startswith(p) for p in COMPRESSIBLE_TYPES):
+            return data, False
+        ae = self.headers.get("Accept-Encoding", "")
+        if "gzip" not in ae.lower():
+            return data, False
+        compressed = gzip.compress(data, compresslevel=5)
+        if len(compressed) < len(data):
+            return compressed, True
+        return data, False
 
     def _cors(self):
         """CORS is opt-in by default. Set API_ALLOW_ORIGIN to a concrete
@@ -1665,8 +1811,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        body, gz = self._maybe_gzip(body, "application/json")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self._sec_headers()
         self._cors()
@@ -1677,10 +1827,14 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def _send_raw(self, code, data, ctype="application/json", extra=None):
+        data, gz = self._maybe_gzip(data, ctype)
         self.send_response(code)
         if "charset" not in ctype and ctype.startswith(("text/", "application/json")):
             ctype += "; charset=utf-8"
         self.send_header("Content-Type", ctype)
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
         self._sec_headers()
         if extra:
@@ -1824,6 +1978,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.send_response(204)
+        self.send_header("Content-Length", "0")
         self._cors()
         self.end_headers()
 
@@ -1871,7 +2026,7 @@ class Handler(BaseHTTPRequestHandler):
                 units.append("5gpn-clash-remote")
             if cur and cur not in ("local", ""):
                 units.append(f"5gpn-mihomo@{cur}")
-            services = {s: run(["systemctl", "is-active", s], timeout=5)[0] for s in units}
+            services = _batch_services_active(units)
             res = resources()
             return self._send(200, {"ok": True, "current": cur, "exits": exits,
                                     "resources": res, "memory": res, "services": services,
@@ -2543,14 +2698,33 @@ class Handler(BaseHTTPRequestHandler):
 
 class TLSServer(ThreadingHTTPServer):
     """TLS terminates per-connection in the worker thread (NOT in the accept
-    loop). Wrapping the listening socket would run the handshake inside accept(),
-    so one stalled client (e.g. a port scanner on the public 8444) wedges the
-    whole server. Here accept() returns a plain socket and the handshake — with a
-    short timeout — happens in the request thread."""
+    loop) with hot-reloading TLS certificates and bounded idle keep-alive
+    timeouts so one stalled client cannot wedge the server."""
     daemon_threads = True
     allow_reuse_address = True
     request_queue_size = 64
     ssl_ctx = None
+    _cert_lock = threading.Lock()
+    _cert_mtime = (0.0, 0.0)
+    _cert_checked = 0.0
+
+    def _current_ssl_ctx(self):
+        now = time.monotonic()
+        if now - self._cert_checked >= 60.0:
+            with self._cert_lock:
+                if now - self._cert_checked >= 60.0:
+                    self._cert_checked = now
+                    try:
+                        mt = (os.path.getmtime(CERT), os.path.getmtime(KEY))
+                        if mt != self._cert_mtime:
+                            new_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                            new_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                            new_ctx.load_cert_chain(certfile=CERT, keyfile=KEY)
+                            self.ssl_ctx = new_ctx
+                            self._cert_mtime = mt
+                    except Exception:  # noqa: BLE001, S110
+                        pass
+        return self.ssl_ctx
 
     def get_request(self):
         return self.socket.accept()      # plain accept; no TLS here
@@ -2558,8 +2732,8 @@ class TLSServer(ThreadingHTTPServer):
     def process_request_thread(self, request, client_address):  # runs in a thread
         try:
             request.settimeout(10)
-            request = self.ssl_ctx.wrap_socket(request, server_side=True)
-            request.settimeout(None)
+            request = self._current_ssl_ctx().wrap_socket(request, server_side=True)
+            request.settimeout(30)
         except Exception:  # noqa: BLE001
             try:
                 self.shutdown_request(request)
@@ -2584,6 +2758,11 @@ def main():
     threading.Thread(target=latency_loop, daemon=True).start()
     httpd = TLSServer((BIND, PORT), Handler)
     httpd.ssl_ctx = ctx
+    try:
+        httpd._cert_mtime = (os.path.getmtime(CERT), os.path.getmtime(KEY))
+    except OSError:
+        httpd._cert_mtime = (0.0, 0.0)
+    httpd._cert_checked = time.monotonic()
     sys.stderr.write(f"5gpn-api listening on {BIND}:{PORT} (TLS)\n")
     sys.stderr.flush()
     try:

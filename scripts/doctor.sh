@@ -275,6 +275,9 @@ ok "DNS 直连名单" "${dd_count} 条"
 # ----- egress path -----
 [[ "$JSON" -eq 0 && "$QUIET" -eq 0 ]] && echo "----- 出口链路 -----"
 if [[ "$CURRENT" == "smart" ]]; then
+    if [[ -f /etc/5gpn/rules.conf ]] && grep -qE 'https?://github\.com/[^/]+/[^/]+/blob/' /etc/5gpn/rules.conf 2>/dev/null; then
+        note "分流规则 URL" "rules.conf 含 github.com/.../blob/ 网页链接（将自动转 raw，建议改为 raw URL）"
+    fi
     if "$IP" link show pgw-smart >/dev/null 2>&1; then
         ok "TUN pgw-smart" "exists"
         if "$IP" route show table 100 2>/dev/null | grep -q "default.*pgw-smart"; then

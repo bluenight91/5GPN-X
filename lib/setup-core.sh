@@ -862,11 +862,34 @@ EOF
     ok "sniproxy installed"
 }
 install_whatsapp_shim() {
-    local shim_dns self_ips
-    info "Installing iOS WhatsApp no-SNI shim..."
-    [[ -f "${LIB_DIR}/wa-shim.py" ]] || { err "wa-shim.py not found in ${LIB_DIR}"; return 1; }
-    mkdir -p "${BASE_DIR}/bin" "${CONF_DIR}"
-    install -m 0755 "${LIB_DIR}/wa-shim.py" "${BASE_DIR}/bin/wa-shim.py"
+    local shim_dns self_ips allow_cidr exec_cmd unit_type="simple" notify_line=""
+    info "Installing iOS WhatsApp no-SNI + Direct SNI shim..."
+    mkdir -p "${BASE_DIR}/bin" "${CONF_DIR}" "${SRC_DIR}"
+    if [[ -f "${LIB_DIR}/wa-shim.py" ]]; then
+        install -m 0755 "${LIB_DIR}/wa-shim.py" "${BASE_DIR}/bin/wa-shim.py"
+    fi
+    if [[ -f "${LIB_DIR}/wa-shim.go" ]] && command -v go >/dev/null 2>&1; then
+        if ! cmp -s "${LIB_DIR}/wa-shim.go" "${SRC_DIR}/wa-shim.go" 2>/dev/null \
+            || [[ ! -x "${BASE_DIR}/bin/wa-shim" ]]; then
+            info "Compiling native Go wa-shim (zero-copy splice + direct TLS SNI)..."
+            cp "${LIB_DIR}/wa-shim.go" "${SRC_DIR}/wa-shim.go"
+            (
+                cd "${SRC_DIR}"
+                PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${BASE_DIR}/bin/wa-shim" wa-shim.go
+            ) || warn "wa-shim.go build failed; falling back to wa-shim.py"
+        fi
+    fi
+    if [[ -x "${BASE_DIR}/bin/wa-shim" ]]; then
+        chmod 0755 "${BASE_DIR}/bin/wa-shim"
+        exec_cmd="${BASE_DIR}/bin/wa-shim"
+        unit_type="notify"
+        notify_line="NotifyAccess=main"
+    elif [[ -f "${BASE_DIR}/bin/wa-shim.py" ]]; then
+        exec_cmd="/usr/bin/python3 ${BASE_DIR}/bin/wa-shim.py"
+    else
+        err "wa-shim.go / wa-shim.py not found in ${LIB_DIR}"
+        return 1
+    fi
     mkdir -p /etc/mosdns
     touch /etc/mosdns/gfwlist-extra-local.txt
     for domain in whatsapp.net whatsapp.com; do
@@ -875,6 +898,7 @@ install_whatsapp_shim() {
     shim_dns="${REMOTE_DNS:-$(cat "${CONF_DIR}/.remote_dns" 2>/dev/null || printf '%s ' "${DEFAULT_REMOTE_DNS[@]}")}"
     self_ips="${PUBLIC_IP:-},127.0.0.1,::1,"
     self_ips+="$(hostname -I 2>/dev/null | tr ' ' ',' | tr -d '\n')"
+    allow_cidr="$(client_cidr_csv 2>/dev/null || echo '172.22.0.0/16')"
     cat > "${CONF_DIR}/wa-shim.env" <<EOF
 WA_SHIM_LISTEN=0.0.0.0
 WA_SHIM_PORT=443
@@ -882,12 +906,13 @@ WA_SHIM_BACKEND=127.0.0.1:8443
 WA_SHIM_WA_HOST=g.whatsapp.net
 WA_SHIM_RESOLVER=$(first_plain_dns "$shim_dns"),8.8.8.8
 WA_SHIM_SELF_IPS=${self_ips}
-WA_SHIM_ALLOW_CIDR=172.22.0.0/16,127.0.0.0/8
+WA_SHIM_ALLOW_CIDR=${allow_cidr},127.0.0.0/8
+WA_SHIM_DIRECT_SNI=1
 EOF
     chmod 600 "${CONF_DIR}/wa-shim.env"
     cat > /etc/systemd/system/wa-shim.service <<EOF
 [Unit]
-Description=5GPN-X iOS WhatsApp no-SNI shim
+Description=5GPN-X TCP/443 WhatsApp no-SNI + Direct SNI gateway
 After=network-online.target sniproxy.service
 Wants=network-online.target
 Requires=sniproxy.service
@@ -895,9 +920,10 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-Type=simple
+Type=${unit_type}
+${notify_line}
 EnvironmentFile=${CONF_DIR}/wa-shim.env
-ExecStart=/usr/bin/python3 ${BASE_DIR}/bin/wa-shim.py
+ExecStart=${exec_cmd}
 Restart=on-failure
 RestartSec=5
 User=${EXIT_USER}
@@ -915,32 +941,46 @@ WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
     systemctl enable wa-shim.service 2>/dev/null || true
-    ok "WhatsApp no-SNI shim installed (public :443 -> sniproxy 127.0.0.1:8443)"
+    ok "WhatsApp + Direct SNI shim installed (public :443 -> direct splice / fail-open 127.0.0.1:8443)"
 }
 install_quic_proxy() {
     ensure_proxy_user
+    local quic_cidr quic_self_ips
     if [[ ! -x "${BASE_DIR}/bin/quic-proxy" ]]; then
         info "Compiling quic-proxy (UDP/QUIC SNI proxy)..."
         mkdir -p "${BASE_DIR}/bin"
         mkdir -p "${SRC_DIR}"
         cp "${LIB_DIR}/quic-proxy.go" "${SRC_DIR}/quic-proxy.go"
-        cd "${SRC_DIR}"
-        export PATH=$PATH:/usr/local/go/bin
-        go build -ldflags="-s -w" -o "${BASE_DIR}/bin/quic-proxy" quic-proxy.go
+        (
+            cd "${SRC_DIR}"
+            PATH="${PATH}:/usr/local/go/bin" go build -ldflags="-s -w" -o "${BASE_DIR}/bin/quic-proxy" quic-proxy.go
+        )
     else
         info "quic-proxy already compiled"
     fi
-    cat > /etc/systemd/system/quic-proxy.service <<'EOF'
+    chmod 0755 "${BASE_DIR}/bin/quic-proxy"
+    mkdir -p "${CONF_DIR}"
+    quic_cidr="$(client_cidr_csv 2>/dev/null || echo '172.22.0.0/16')"
+    quic_self_ips="${PUBLIC_IP:-},127.0.0.1,::1,$(hostname -I 2>/dev/null | tr ' ' ',' | tr -d '\n')"
+    cat > "${CONF_DIR}/quic-proxy.env" <<EOF
+QUIC_ALLOW_CIDR=${quic_cidr},127.0.0.0/8
+QUIC_RESOLVER=127.0.0.1:53
+QUIC_SELF_IPS=${quic_self_ips}
+EOF
+    chmod 600 "${CONF_DIR}/quic-proxy.env"
+    cat > /etc/systemd/system/quic-proxy.service <<EOF
 [Unit]
 Description=quic-proxy (UDP/QUIC SNI transparent proxy)
-After=network.target
+After=network.target mosdns.service
 StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+EnvironmentFile=-${CONF_DIR}/quic-proxy.env
 ExecStart=/opt/5gpn/bin/quic-proxy -l 0.0.0.0:443
-ExecReload=/bin/kill -HUP $MAINPID
+ExecReload=/bin/kill -HUP \$MAINPID
 Restart=on-failure
 RestartSec=5
 User=pxout
@@ -1237,7 +1277,7 @@ EOF
         /etc/letsencrypt/renewal-hooks/post/90-5gpn-restore-firewall.sh
 }
 apply_lowmem_go_limits() {
-    local d mihomo_limit
+    local d mihomo_limit svc
     for svc in quic-proxy mosdns; do
         d="/etc/systemd/system/${svc}.service.d"
         if [[ "${LOWMEM:-0}" == "1" ]]; then
@@ -1245,6 +1285,18 @@ apply_lowmem_go_limits() {
             cat > "$d/lowmem.conf" <<'EOF'
 [Service]
 Environment=GOGC=50 GOMEMLIMIT=64MiB
+EOF
+        else
+            rm -f "$d/lowmem.conf" 2>/dev/null || true
+        fi
+    done
+    for svc in wa-shim 5gpn-client-socks 5gpn-client-http-proxy 5gpn-client-mtproto 5gpn-clash-remote; do
+        d="/etc/systemd/system/${svc}.service.d"
+        if [[ "${LOWMEM:-0}" == "1" ]]; then
+            mkdir -p "$d"
+            cat > "$d/lowmem.conf" <<'EOF'
+[Service]
+Environment=GOGC=50 GOMEMLIMIT=32MiB
 EOF
         else
             rm -f "$d/lowmem.conf" 2>/dev/null || true

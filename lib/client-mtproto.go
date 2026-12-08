@@ -34,6 +34,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
+	if err := notifyReady(); err != nil {
+		_ = ln.Close()
+		log.Fatalf("systemd readiness notification: %v", err)
+	}
 	if !*quiet {
 		log.Printf("MTProto ACL front on %s → %s (ACL %s)", *listenAddr, *backendAddr, *allowCIDR)
 	}
@@ -44,6 +48,23 @@ func main() {
 		}
 		go handle(c, nets)
 	}
+}
+
+func notifyReady() error {
+	sock := os.Getenv("NOTIFY_SOCKET")
+	if sock == "" {
+		return nil
+	}
+	if strings.HasPrefix(sock, "@") {
+		sock = "\x00" + sock[1:]
+	}
+	conn, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: sock, Net: "unixgram"})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte("READY=1"))
+	return err
 }
 
 func parseCIDRs(s string) ([]*net.IPNet, error) {
@@ -80,6 +101,8 @@ func allowed(ip net.IP, nets []*net.IPNet) bool {
 	return false
 }
 
+var mtDialer = &net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}
+
 func handle(c net.Conn, nets []*net.IPNet) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(2 * time.Minute))
@@ -87,17 +110,45 @@ func handle(c net.Conn, nets []*net.IPNet) {
 	if err != nil || !allowed(net.ParseIP(host), nets) {
 		return
 	}
-	up, err := net.DialTimeout("tcp", *backendAddr, 8*time.Second)
+	up, err := mtDialer.Dial("tcp", *backendAddr)
 	if err != nil {
 		return
 	}
 	defer up.Close()
-	_ = up.SetDeadline(time.Now().Add(2 * time.Minute))
+	if tc, ok := c.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
+	if tc, ok := up.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
 	// Clear deadlines for long-lived Telegram sessions after connect.
 	_ = c.SetDeadline(time.Time{})
 	_ = up.SetDeadline(time.Time{})
 	errc := make(chan struct{}, 2)
-	go func() { _, _ = io.Copy(up, c); errc <- struct{}{} }()
-	go func() { _, _ = io.Copy(c, up); errc <- struct{}{} }()
+	go func() {
+		_, _ = io.Copy(up, c)
+		if tc, ok := up.(*net.TCPConn); ok {
+			_ = tc.CloseWrite()
+		}
+		errc <- struct{}{}
+	}()
+	go func() {
+		_, _ = io.Copy(c, up)
+		if tc, ok := c.(*net.TCPConn); ok {
+			_ = tc.CloseWrite()
+		}
+		errc <- struct{}{}
+	}()
 	<-errc
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-errc:
+	case <-timer.C:
+		_ = c.SetDeadline(time.Now())
+		_ = up.SetDeadline(time.Now())
+		<-errc
+	}
 }

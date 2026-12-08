@@ -360,6 +360,7 @@ do_update() {
         esac
     fi
 
+    # shellcheck disable=SC2329
     _pgw_update_rollback() {
         local rc=$?
         trap - ERR
@@ -371,9 +372,19 @@ do_update() {
     }
     trap _pgw_update_rollback ERR
 
-    install_deps
+    # Skip slow apt-get update/install on routine updates when core runtime
+    # toolchain is already present; set FORCE_INSTALL_DEPS=1 to force refresh.
+    if [[ "${FORCE_INSTALL_DEPS:-0}" == "1" ]] \
+        || ! command -v go >/dev/null 2>&1 \
+        || ! command -v certbot >/dev/null 2>&1 \
+        || ! command -v python3 >/dev/null 2>&1 \
+        || ! command -v jq >/dev/null 2>&1 \
+        || ! command -v nft >/dev/null 2>&1; then
+        install_deps
+    fi
     cur_ns="$(cat /etc/mosdns/.remote_dns 2>/dev/null || cat "${CONF_DIR}/.remote_dns" 2>/dev/null || echo "${DEFAULT_REMOTE_DNS[*]}")"
     REMOTE_DNS="$cur_ns" install_sniproxy
+    cmp -s "${LIB_DIR}/wa-shim.go" "${SRC_DIR}/wa-shim.go" 2>/dev/null || rm -f "${BASE_DIR}/bin/wa-shim"
     install_whatsapp_shim
     # One-time cleanup for upgrades from releases that shipped WLOC (removed
     # after Apple blocked gs-loc interception via certificate pinning):
@@ -438,6 +449,7 @@ do_update() {
     install_cli
     local f n cur_exit
     shopt -s nullglob
+    export PGW_SKIP_REGEN_SMART=1
     for f in "${EXITS_DIR}"/*.uri; do
         n="$(basename "$f" .uri)"
         ( PGW_EXIT_OVERWRITE=1 add_exit "$n" < "$f" ) >/dev/null 2>&1 \
@@ -446,6 +458,7 @@ do_update() {
     shopt -u nullglob
     cur_exit="$(cat "${CONF_DIR}/current-exit" 2>/dev/null || echo local)"
     [[ -f "${CONF_DIR}/api.env" ]] && setup_api
+    unset PGW_SKIP_REGEN_SMART
     if [[ -f "${CONF_DIR}/tgbot.env" ]]; then
         # Re-render the unit too (hardening directives land via setup_tgbot);
         # reusing the existing env keeps tokens/IDs untouched. stdin is pinned
@@ -767,7 +780,7 @@ PY
     mkdir -p /etc/mosdns "$CONF_DIR"
     echo "$cidr" > /etc/mosdns/.client_cidr
     echo "$cidr" > "${CONF_DIR}/.client_cidr"
-    # Keep wa-shim allow list in sync when present.
+    # Keep wa-shim and quic-proxy allow lists in sync when present.
     if [[ -f "${CONF_DIR}/wa-shim.env" ]]; then
         if grep -q '^WA_SHIM_ALLOW_CIDR=' "${CONF_DIR}/wa-shim.env"; then
             sed -i -E "s#^WA_SHIM_ALLOW_CIDR=.*#WA_SHIM_ALLOW_CIDR=${cidr},127.0.0.0/8#" "${CONF_DIR}/wa-shim.env"
@@ -775,6 +788,14 @@ PY
             echo "WA_SHIM_ALLOW_CIDR=${cidr},127.0.0.0/8" >> "${CONF_DIR}/wa-shim.env"
         fi
         systemctl restart wa-shim 2>/dev/null || true
+    fi
+    if [[ -f "${CONF_DIR}/quic-proxy.env" ]]; then
+        if grep -q '^QUIC_ALLOW_CIDR=' "${CONF_DIR}/quic-proxy.env"; then
+            sed -i -E "s#^QUIC_ALLOW_CIDR=.*#QUIC_ALLOW_CIDR=${cidr},127.0.0.0/8#" "${CONF_DIR}/quic-proxy.env"
+        else
+            echo "QUIC_ALLOW_CIDR=${cidr},127.0.0.0/8" >> "${CONF_DIR}/quic-proxy.env"
+        fi
+        systemctl restart quic-proxy 2>/dev/null || true
     fi
     if [[ -f "${CLIENT_SOCKS_ENV}" ]]; then
         if grep -q '^SOCKS_ALLOW_CIDR=' "${CLIENT_SOCKS_ENV}"; then

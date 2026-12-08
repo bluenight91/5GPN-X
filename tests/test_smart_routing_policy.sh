@@ -22,8 +22,9 @@ RULE-SET,${tmp}/dev.list,us
 RULE-SET,https://example.com/remote.list,us
 RULE-SET,https://example.com/china-ipcidr.txt,us
 RULE-SET,https://example.com/ambiguous.yaml#domain,us
+RULE-SET,https://github.com/example/rules/blob/main/demo.list,us
 GEOSITE,telegram,us
-GEOIP,cn,direct
+GEOIP,cn,direct,no-resolve
 FINAL,block
 R
 out="$(EXITS_DIR="${tmp}/exits" WG_DIR="${tmp}/wg" PGW_RULESET_CACHE="${tmp}/rs" python3 "${gen}" "${tmp}/rules.conf")"
@@ -38,8 +39,12 @@ assert any(g.get("name") == "EXITS" and g.get("type") == "select" for g in group
 exits_group = next(g for g in groups if g["name"] == "EXITS")
 assert "DIRECT" in exits_group["proxies"] and "SG" in exits_group["proxies"] and "us" in exits_group["proxies"]
 assert c["tun"]["device"] == "pgw-smart" and c["tun"]["auto-route"] is False
+assert c["tun"]["stack"] == "mixed" and c["tun"]["gso"] is True and c["tun"]["mtu"] == 9000
+assert c["tcp-concurrent"] is True and c["unified-delay"] is True
 assert c["sniffer"]["enable"] and c["sniffer"]["override-destination"]
+assert "QUIC" in c["sniffer"]["sniff"], "QUIC sniffer must be enabled"
 assert c["rules"][0] == "DOMAIN-SUFFIX,google.com,us", "order not preserved"
+assert any(r.endswith(",DIRECT,no-resolve") for r in c["rules"]), "no-resolve modifier must be preserved"
 assert c["rules"][-1] == "MATCH,REJECT"
 providers = c["rule-providers"]
 assert any(k.startswith("geosite_") and v["format"] == "mrs" and v["behavior"] == "domain" for k,v in providers.items())
@@ -48,6 +53,8 @@ assert any(v["type"] == "file" and v["behavior"] == "classical" for v in provide
 assert any(v["type"] == "http" and v["format"] == "text" and v["behavior"] == "domain" and v["interval"] == 86400 for v in providers.values()), "bare .list must default to text+domain"
 assert any(v["type"] == "http" and v["format"] == "text" and v["behavior"] == "ipcidr" for v in providers.values()), "ipcidr-keyword .txt must be text+ipcidr"
 assert any(v["type"] == "http" and v["format"] == "yaml" and v["behavior"] == "domain" for v in providers.values())
+assert any(v.get("url") == "https://raw.githubusercontent.com/example/rules/main/demo.list" for v in providers.values()), "GitHub /blob/ URL must auto-normalize to raw.githubusercontent.com"
+assert len(c["dns"]["nameserver"]) == len(set(c["dns"]["nameserver"])), "DNS nameservers must be deduplicated"
 PY
 ls "${tmp}/rs"/*.json >/dev/null 2>&1 || fail "local list must be cached as a classical provider"
 
@@ -77,6 +84,7 @@ fi
 [[ "${install_body}" == *'exit_reachable()'* && "${install_body}" == *'preflight_exit()'* ]] || fail "exit preflight missing"
 [[ "${install_body}" == *'install_mgmt_ctl()'* ]] || fail "install must define install_mgmt_ctl"
 [[ "${install_body}" == *'exec /opt/5gpn/install.sh'* ]] || fail "5gpn-ctl must wrap /opt/5gpn/install.sh"
+# shellcheck disable=SC2016
 [[ "${install_body}" != *'install -m 0755 "${SCRIPT_PATH}" "${BASE_DIR}/bin/5gpn-ctl"'* ]] \
     || fail "must not install a full install.sh copy as 5gpn-ctl"
 

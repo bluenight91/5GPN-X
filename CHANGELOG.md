@@ -1,20 +1,31 @@
 # Changelog
 
-## Unreleased
+## v1.3.0 (2026-12-08)
 
 ### Added
 
+- **原生 Go TCP/443 零拷贝网关（`lib/wa-shim.go`）**：替代热路径上的单线程 Python `wa-shim.py`；新增 `WA_SHIM_DIRECT_SNI=1` 直连 TLS SNI 快路径，在进程内解析 ClientHello SNI（~34 ns/op）、经单飞 IPv4 DNS 缓存直连上游并以 Linux `splice(2)` 零拷贝转发，消除回环 TCP 跳与 `sniproxy` 双次用户态拷贝；非标准/异常流量仍无缝 fail-open 到 `sniproxy`，无 Go 环境保留 `wa-shim.py` 回退。
+- **QUIC 代理引擎全面升级（`lib/quic-proxy.go`）**：64 分片无锁热路径（`netip.AddrPort` + 1s 原子时钟，0 alloc/packet）、支持 **QUIC v2（RFC 9369）** 与 **后量子（ML-KEM）多包分片 CRYPTO 重组**、内置单飞 IPv4 DNS 缓存（默认直连本机 `mosdns`）+ 自环/私网 IP 防护、客户端 CIDR ACL 与 16 并发建连池防泛洪。
+- **SOCKS5 UDP ASSOCIATE（RFC 1928）**：`lib/client-socks.go` 新增 UDP 转发，支持 Telegram 语音通话与 QUIC over SOCKS5。
+- **TLS 证书自动热重载**：`5gpn-api` 与 `5gpn-clash-remote` 按文件 mtime 自动重载 Let's Encrypt 证书，续期零中断。
 - 新增可选私网 HTTP/HTTPS 正向代理：默认 TCP `38444`，客户端 CIDR 与 Basic 用户名/密码双重限制，支持普通 HTTP 转发和 HTTPS CONNECT；以 `pxout` 运行并跟随当前出口。CLI、API、WebUI、Telegram、doctor、防火墙及卸载流程均已集成。
 
 ### Changed
 
+- **Mihomo TUN 与分流引擎优化**：默认 TUN 切换为 `stack: mixed` + `gso: true`（`gso-max-size: 65536`）+ `mtu: 9000`；`sniffer` 新增 `QUIC: {ports: [443]}` 修复 HTTP/3 分流；启用 `tcp-concurrent`、`unified-delay`、`keep-alive` 与 DNS `arc` 缓存；DNS 上游去重并优先海外解析；自动将 `rules.conf` 中的 GitHub `/blob/` 网页链接规范化为 `raw.githubusercontent.com`；支持保留 `,no-resolve`。
+- **mosdns 性能与抗干扰优化**：`fallback` 改为阈值按需触发（`always_standby: false`），消除健康场景下的三级并发查询放大与 TCP 超时刷屏；`lazy_cache_ttl` 提升至 24h 并启用 `dump_file` 跨重启持久化；私网代理域名抑制 `HTTPS (65) / SVCB (64)` 记录防 ECH 破坏 SNI 分流；`update-rules.sh` 并发带超时拉取规则、动态海外 `bootstrap`、TCP 回退去重 DoH。
+- **控制面与运维提速**：`api-server.py` 启用 HTTP/1.1 Keep-Alive + Gzip 压缩、`/api/mihomo/overview` 并发拉取 + 短期缓存（消除 1s 阻塞）、`/api/status` 合并为单次 `systemctl is-active` 调用、`/proc/net/tcp` 零 fork 连接统计与 JSON mtime 缓存；WebUI 切后台自动暂停轮询；`do_update` 跳过冗余 `apt-get` 与多出口重复 `regen_smart`；`check_exits` 并发探测；全 Go 服务纳入低内存 `GOMEMLIMIT=32MiB`。
+- **凭据安全加固**：`client-socks`、`client-http-proxy`、`clash-remote` 改为通过 `EnvironmentFile` 环境变量读取密码/密钥（兼容 CLI 参数），不再在 `ps aux` / `/proc/<pid>/cmdline` 中暴露明文；`client-http-proxy` / `client-socks` / `client-mtproto` / `clash-remote` 均修复 half-close 截断、启用 TCP KeepAlive 与 `Type=notify` 就绪通知，且 `client-http-proxy` 排空 `bufio.Reader` 恢复 `splice(2)` 零拷贝。
 - 客户端网段现在支持 IPv4 `/31` 与 `/32`，可在保留默认网段的同时精确放行单个客户端 IP。
 - WebUI 登录页现在记住控制面板地址和 API 令牌（localStorage 持久化，旧 sessionStorage 会话令牌自动迁移），重新打开页面自动连接；「清除」按钮仍会彻底擦除凭据。注意：令牌持久化在本机浏览器中，公用设备上请务必用「清除」退出。
 
 ### Fixed
 
+- 修复 `install_whatsapp_shim()` 硬编码 `WA_SHIM_ALLOW_CIDR=172.22.0.0/16` 导致 `5gpn update` 覆盖自定义多客户端网段的回归；`set_client_cidr` 现同步刷新 `quic-proxy.env`。
+- 修复 `api-server.py` `list_exits()` 仍读取旧 sing-box `.json` 导致 mihomo/WG 出口地址显示为空的问题。
+- 修复 `set_policy()` 使用 `grep -vF "${cat}="` 可能误删同后缀分类名的问题（改用 `awk` 精确匹配）。
 - 公网 8111 的 iOS 描述文件服务对每个连接起一个 systemd 实例。扫描器连上后不发请求时，10 秒 SIGALRM 超时会把该实例记成 failed，整机 `systemctl is-system-running` 变成 degraded，外部编排的健康门禁因此判定更新失败。超时现在以退出码 0 结束；单元声明 `SuccessExitStatus=ALRM`，并在安装/更新时清掉已经 failed 的实例。
-- doctor 检查多客户端网段时，按 mosdns 的空格分隔格式比对 CIDR，避免配置实际已刷新却因持久化值使用逗号而误报警告。
+- doctor 检查多客户端网段时，按 mosdns 的空格分隔格式比对 CIDR，避免配置实际已刷新却因持久化值使用逗号而误报警告；新增 `rules.conf` GitHub `/blob/` 链接巡检提醒。
 - WebUI 7d/30d 日汇总流量图纵轴单位错误：日汇总点是一天的总字节量，此前套用速率公式（字节×8÷86400）把每日总量显示成"全天平均速率"（如 7.7GB/天 显示为 717 Kbps）。现在日汇总视图按每日总量（GB/天）绘制，并在图注中注明"流量=每日总量，延迟=日均值"，与速率口径的 24h 及更短窗口区分开。Policy 测试锁定。
 
 ## v1.2.2 (2026-08-18)

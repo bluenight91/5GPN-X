@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,10 +39,96 @@ var (
 	quiet        = flag.Bool("q", false, "quiet logging")
 )
 
+type certReloader struct {
+	certPath string
+	keyPath  string
+	mu       sync.RWMutex
+	cert     *tls.Certificate
+	certMod  time.Time
+	keyMod   time.Time
+	checked  time.Time
+}
+
+func newCertReloader(certPath, keyPath string) (*certReloader, error) {
+	r := &certReloader{certPath: certPath, keyPath: keyPath}
+	if err := r.reload(); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func (r *certReloader) reload() error {
+	ci, err := os.Stat(r.certPath)
+	if err != nil {
+		return err
+	}
+	ki, err := os.Stat(r.keyPath)
+	if err != nil {
+		return err
+	}
+	cert, err := tls.LoadX509KeyPair(r.certPath, r.keyPath)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.cert = &cert
+	r.certMod = ci.ModTime()
+	r.keyMod = ki.ModTime()
+	r.checked = time.Now()
+	r.mu.Unlock()
+	return nil
+}
+
+func (r *certReloader) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	now := time.Now()
+	r.mu.RLock()
+	cert := r.cert
+	needCheck := now.Sub(r.checked) >= 60*time.Second
+	cm, km := r.certMod, r.keyMod
+	r.mu.RUnlock()
+	if needCheck {
+		ci, err1 := os.Stat(r.certPath)
+		ki, err2 := os.Stat(r.keyPath)
+		if err1 == nil && err2 == nil && (!ci.ModTime().Equal(cm) || !ki.ModTime().Equal(km)) {
+			if err := r.reload(); err == nil {
+				r.mu.RLock()
+				cert = r.cert
+				r.mu.RUnlock()
+			}
+		} else {
+			r.mu.Lock()
+			r.checked = now
+			r.mu.Unlock()
+		}
+	}
+	return cert, nil
+}
+
+func notifyReady() error {
+	sock := os.Getenv("NOTIFY_SOCKET")
+	if sock == "" {
+		return nil
+	}
+	if strings.HasPrefix(sock, "@") {
+		sock = "\x00" + sock[1:]
+	}
+	conn, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: sock, Net: "unixgram"})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte("READY=1"))
+	return err
+}
+
 func main() {
 	flag.Parse()
-	if *remoteSecret == "" {
-		fmt.Fprintln(os.Stderr, "clash-remote: -s (remote secret) is required")
+	rSecret := *remoteSecret
+	if rSecret == "" {
+		rSecret = os.Getenv("CLASH_REMOTE_SECRET")
+	}
+	if rSecret == "" {
+		fmt.Fprintln(os.Stderr, "clash-remote: -s/CLASH_REMOTE_SECRET is required")
 		os.Exit(2)
 	}
 	upSecret := strings.TrimSpace(*clashSecret)
@@ -93,7 +180,7 @@ func main() {
 			http.Error(w, `{"message":"forbidden"}`, http.StatusForbidden)
 			return
 		}
-		if !authOK(r, *remoteSecret) {
+		if !authOK(r, rSecret) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="clash-remote"`)
 			http.Error(w, `{"message":"unauthorized"}`, http.StatusUnauthorized)
 			return
@@ -105,17 +192,21 @@ func main() {
 		proxy.ServeHTTP(w, r)
 	})
 
-	cert, err := tls.LoadX509KeyPair(*certFile, *keyFile)
+	reloader, err := newCertReloader(*certFile, *keyFile)
 	if err != nil {
 		log.Fatalf("load TLS cert: %v", err)
 	}
 	tlsCfg := &tls.Config{
-		Certificates: []tls.Certificate{cert},
-		MinVersion:   tls.VersionTLS12,
+		GetCertificate: reloader.getCertificate,
+		MinVersion:     tls.VersionTLS12,
 	}
 	ln, err := net.Listen("tcp", *listenAddr)
 	if err != nil {
 		log.Fatalf("listen: %v", err)
+	}
+	if err := notifyReady(); err != nil {
+		_ = ln.Close()
+		log.Fatalf("systemd readiness notification: %v", err)
 	}
 	tlsLn := tls.NewListener(ln, tlsCfg)
 	srv := &http.Server{
@@ -254,16 +345,38 @@ func wsRelay(w http.ResponseWriter, r *http.Request, backend, upSecret string) {
 	if resp.StatusCode != http.StatusSwitchingProtocols {
 		return
 	}
+	if n := bufrw.Reader.Buffered(); n > 0 {
+		if _, err := io.CopyN(up, bufrw.Reader, int64(n)); err != nil {
+			return
+		}
+	}
+	if n := upBuf.Buffered(); n > 0 {
+		if _, err := io.CopyN(client, upBuf, int64(n)); err != nil {
+			return
+		}
+	}
 	errc := make(chan struct{}, 2)
 	go func() {
-		_, _ = io.Copy(up, bufrw)
+		_, _ = io.Copy(up, client)
+		if tc, ok := up.(*net.TCPConn); ok {
+			_ = tc.CloseWrite()
+		}
 		errc <- struct{}{}
 	}()
 	go func() {
-		_, _ = io.Copy(client, upBuf)
+		_, _ = io.Copy(client, up)
 		errc <- struct{}{}
 	}()
 	<-errc
+	timer := time.NewTimer(15 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-errc:
+	case <-timer.C:
+		_ = client.SetDeadline(time.Now())
+		_ = up.SetDeadline(time.Now())
+		<-errc
+	}
 }
 
 func headerOr(r *http.Request, k, def string) string {
